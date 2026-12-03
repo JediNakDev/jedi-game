@@ -9,6 +9,8 @@ import { EquationCells } from "@/components/eq-guess/equation-cells";
 import { MiniBoard } from "@/components/chess/board";
 import { END_TEXT } from "@/components/chess/room";
 import { clockText, variantByKey } from "@/components/chess/variants";
+import { TileRow } from "@/components/word-guess/tiles";
+import { MAX_GUESSES, dayIndex } from "../../convex/lib/wordGuess";
 import { api } from "../../convex/_generated/api";
 
 type Match = FunctionReturnType<typeof api.history.mine>["page"][number];
@@ -16,6 +18,7 @@ type Result = Match["result"];
 type Detail = NonNullable<Match["detail"]>;
 type EqDetail = Extract<Detail, { kind: "eqGuessHistory" }>;
 type ChessDetail = Extract<Detail, { kind: "chessHistory" }>;
+type WordDetail = Extract<Detail, { kind: "wordGuessHistory" }>;
 
 const resultStyle: Record<Result, { word: string; color: string; ink: string }> = {
   win: { word: "Won", color: "var(--eq-green)", ink: "#fff" },
@@ -114,8 +117,12 @@ function MatchCard({ match, index }: { match: Match; index: number }) {
           </span>
           <span className="font-bold">
             {match.game.name}
-            {d ? <span className="font-normal text-muted-foreground"> vs </span> : null}
-            {d?.opponentName}
+            {d && d.kind !== "wordGuessHistory" ? (
+              <>
+                <span className="font-normal text-muted-foreground"> vs </span>
+                {d.opponentName}
+              </>
+            ) : null}
           </span>
           <time
             className="ml-auto text-sm text-muted-foreground"
@@ -135,6 +142,8 @@ function MatchCard({ match, index }: { match: Match; index: number }) {
           </>
         ) : d?.kind === "chessHistory" ? (
           <ChessSummary result={match.result} d={d} />
+        ) : d?.kind === "wordGuessHistory" ? (
+          <WordSummary d={d} />
         ) : null}
       </div>
     </li>
@@ -158,6 +167,30 @@ function ChessSummary({ result, d }: { result: Result; d: ChessDetail }) {
         <p className="text-muted-foreground">{story}</p>
         <p className="text-sm text-muted-foreground">
           {variantByKey(d.variant).name} · {clockText(d)} · You played {side} · {plural(Math.ceil(d.moves / 2), "move")}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** The clue grid and the answer of a Word Guess game. */
+function WordSummary({ d }: { d: WordDetail }) {
+  const which = d.mode === "daily" && d.day ? `Daily #${dayIndex(d.day) + 1}` : "Practice";
+  return (
+    <div className="flex items-center gap-4">
+      <ol aria-label="Clues" className="flex shrink-0 flex-col gap-0.5">
+        {d.marks.map((marks, i) => (
+          <TileRow key={i} word={d.guesses[i]} marks={marks} size="sm" />
+        ))}
+      </ol>
+      <div className="flex flex-col gap-1">
+        <p className="text-muted-foreground">
+          {d.won ? `Solved in ${d.guesses.length}/${MAX_GUESSES}` : "Out of guesses"}. The word was{" "}
+          <strong className="tracking-wider text-foreground uppercase">{d.answer}</strong>.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {which}
+          {d.hard ? " · Hard mode" : ""}
         </p>
       </div>
     </div>

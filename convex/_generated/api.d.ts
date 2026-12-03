@@ -15,7 +15,11 @@ import type * as history from "../history.js";
 import type * as lib_chess from "../lib/chess.js";
 import type * as lib_eqGuess from "../lib/eqGuess.js";
 import type * as lib_rooms from "../lib/rooms.js";
+import type * as lib_wordGuess from "../lib/wordGuess.js";
+import type * as lib_words_allowed from "../lib/words/allowed.js";
+import type * as lib_words_answers from "../lib/words/answers.js";
 import type * as users from "../users.js";
+import type * as wordGuess from "../wordGuess.js";
 
 import type {
   ApiFromModules,
@@ -31,7 +35,11 @@ declare const fullApi: ApiFromModules<{
   "lib/chess": typeof lib_chess;
   "lib/eqGuess": typeof lib_eqGuess;
   "lib/rooms": typeof lib_rooms;
+  "lib/wordGuess": typeof lib_wordGuess;
+  "lib/words/allowed": typeof lib_words_allowed;
+  "lib/words/answers": typeof lib_words_answers;
   users: typeof users;
+  wordGuess: typeof wordGuess;
 }>;
 
 /**

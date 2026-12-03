@@ -79,6 +79,7 @@
   --eq-green: #1f8a4c;
   --eq-yellow: #e5ad00;
   --eq-red: #d23f46;
+  --word-miss: #8a8cab;
   --board-light: #eef0fa;
   --board-dark: #8f95d3;
   --board-ink-light: #6a70b4;
@@ -121,6 +122,7 @@
   --border: #2e2d4d;
   --input: #3a3960;
   --ring: #8da4ff;
+  --word-miss: #45446e;
   --board-light: #c9cce8;
   --board-dark: #6268a8;
   --board-ink-light: #4d5390;
@@ -164,6 +166,7 @@
     --border: #2e2d4d;
     --input: #3a3960;
     --ring: #8da4ff;
+    --word-miss: #45446e;
     --board-light: #c9cce8;
     --board-dark: #6268a8;
     --board-ink-light: #4d5390;
@@ -325,6 +328,10 @@
 @keyframes slide {
   from { translate: var(--sx, 0) var(--sy, 0); }
 }
+@keyframes hop {
+  35% { translate: 0 -0.55em; }
+  65% { translate: 0 0.08em; }
+}
 @keyframes dots {
   0%, 20% { content: ""; }
   40% { content: "."; }
@@ -383,6 +390,10 @@
     }
     .anim-slide {
       animation: slide 200ms cubic-bezier(0.3, 0.7, 0.3, 1);
+    }
+    .anim-hop {
+      animation: hop 420ms ease-out both;
+      animation-delay: var(--delay, 0ms);
     }
     .anim-sink {
       animation: sink 700ms ease-out both;

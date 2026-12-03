@@ -13,6 +13,8 @@ export const vChessEnd = v.union(
   v.literal("agreement"),
 );
 
+export const vWordMode = v.union(v.literal("daily"), v.literal("practice"));
+
 export default defineSchema({
   users: defineTable({
     // Display name from Google. Password and guest users go by their username.
@@ -28,7 +30,7 @@ export default defineSchema({
   games: defineTable({
     slug: v.string(),
     name: v.string(),
-    historyTable: v.union(v.literal("eqGuessHistory"), v.literal("chessHistory")),
+    historyTable: v.union(v.literal("eqGuessHistory"), v.literal("chessHistory"), v.literal("wordGuessHistory")),
   }).index("by_slug", ["slug"]),
 
   gameHistory: defineTable({
@@ -36,7 +38,7 @@ export default defineSchema({
     gameId: v.id("games"),
     result: v.union(v.literal("win"), v.literal("draw"), v.literal("loss")),
     // Add each new game's history table to this union.
-    detailId: v.union(v.id("eqGuessHistory"), v.id("chessHistory")),
+    detailId: v.union(v.id("eqGuessHistory"), v.id("chessHistory"), v.id("wordGuessHistory")),
   })
     .index("by_user", ["userId"])
     .index("by_user_game", ["userId", "gameId"]),
@@ -72,6 +74,42 @@ export default defineSchema({
     initialMs: v.number(),
     incrementMs: v.number(),
   }).index("by_match", ["matchId"]),
+
+  // One row per finished Word Guess game.
+  wordGuessHistory: defineTable({
+    gameId: v.id("wordGames"),
+    userId: v.id("users"),
+    mode: vWordMode,
+    // The player's local date, for daily words.
+    day: v.optional(v.string()),
+    answer: v.string(),
+    guesses: v.array(v.string()),
+    marks: v.array(v.string()),
+    won: v.boolean(),
+    hard: v.boolean(),
+  })
+    .index("by_game", ["gameId"])
+    .index("by_user_mode_day", ["userId", "mode", "day"]),
+
+  // --- Word Guess ------------------------------------------------------------
+
+  // One solo game: the daily word for one date, or a practice word.
+  wordGames: defineTable({
+    userId: v.id("users"),
+    mode: vWordMode,
+    day: v.optional(v.string()),
+    // Never sent to the browser until the game is over.
+    answer: v.string(),
+    hard: v.boolean(),
+    guesses: v.array(v.object({ word: v.string(), marks: v.string() })),
+    phase: v.union(v.literal("playing"), v.literal("won"), v.literal("lost")),
+  }).index("by_user_mode_day", ["userId", "mode", "day"]),
+
+  // A player's Word Guess preferences.
+  wordPlayers: defineTable({
+    userId: v.id("users"),
+    hard: v.boolean(),
+  }).index("by_user", ["userId"]),
 
   // --- Chess live games ------------------------------------------------------
 

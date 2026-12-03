@@ -12,6 +12,9 @@ https://jedi-game.vercel.app.
 - **Chess.** Real-time chess against a friend on a clock you choose (10, 5, 3
   or custom minutes, with +10, +5, no or custom increment). Play Classic or
   Fischer Random, where the back row is shuffled into one of 960 starts.
+- **Word Guess.** A solo five-letter word puzzle: six tries, green, yellow and
+  gray clues, a new daily word at your midnight, unlimited practice words,
+  hard mode, streaks and a shareable result grid.
 
 ## Features
 
@@ -40,13 +43,21 @@ npm run dev      # in a second terminal
 ```
 
 Open http://localhost:3000. Google sign-in also needs `AUTH_GOOGLE_CLIENT_ID`
-and `AUTH_GOOGLE_CLIENT_SECRET` set on the Convex deployment.
+and `AUTH_GOOGLE_CLIENT_SECRET` set on the Convex deployment. Set `WORD_SEED`
+to any secret string (`npx convex env set WORD_SEED ...`) to shuffle Word
+Guess's daily words; without it the order is guessable from the source.
 
 ## Deploy
 
 Pushing to `main` deploys to Vercel. The build runs
 `npx convex deploy --cmd 'npm run build'`, so the Convex backend ships with the
 site. Vercel needs `CONVEX_DEPLOY_KEY` set.
+
+## Credits
+
+Word Guess's word lists come from [SCOWL](http://wordlist.aspell.net)
+(Copyright 2000-2018 Kevin Atkinson; full notice in
+`convex/lib/words/answers.ts`) and the public-domain ENABLE word list.
 
 ## Contributing
 

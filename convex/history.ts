@@ -23,7 +23,8 @@ async function gameIdFor(ctx: MutationCtx, entry: CatalogEntry) {
 
 /**
  * Writes one gameHistory row per player for a finished match. With no
- * winner, everyone draws.
+ * winner, everyone draws. Solo games pass their one player and whether they
+ * won: `winnerId` undefined then means a loss, not a draw.
  */
 export async function recordResults(
   ctx: MutationCtx,
@@ -33,8 +34,9 @@ export async function recordResults(
   winnerId: Id<"users"> | undefined,
 ) {
   const gameId = await gameIdFor(ctx, entry);
+  const solo = playerIds.length === 1;
   for (const userId of playerIds) {
-    const result = winnerId === undefined ? "draw" : winnerId === userId ? "win" : "loss";
+    const result = winnerId === userId ? "win" : winnerId === undefined && !solo ? "draw" : "loss";
     await ctx.db.insert("gameHistory", { userId, gameId, result, detailId });
   }
 }
@@ -72,6 +74,20 @@ async function chessDetail(ctx: QueryCtx, match: Doc<"chessHistory">, userId: Id
   };
 }
 
+/** The caller's finished Word Guess game. */
+function wordGuessDetail(match: Doc<"wordGuessHistory">) {
+  return {
+    kind: "wordGuessHistory" as const,
+    mode: match.mode,
+    day: match.day ?? null,
+    answer: match.answer,
+    guesses: match.guesses,
+    marks: match.marks,
+    won: match.won,
+    hard: match.hard,
+  };
+}
+
 /** The signed-in player's finished matches across every game, newest first. */
 export const mine = query({
   args: { paginationOpts: paginationOptsValidator },
@@ -92,7 +108,9 @@ export const mine = query({
         const detail =
           game.historyTable === "eqGuessHistory"
             ? await eqGuessDetail(ctx, (await ctx.db.get(row.detailId as Id<"eqGuessHistory">))!, userId)
-            : await chessDetail(ctx, (await ctx.db.get(row.detailId as Id<"chessHistory">))!, userId);
+            : game.historyTable === "chessHistory"
+              ? await chessDetail(ctx, (await ctx.db.get(row.detailId as Id<"chessHistory">))!, userId)
+              : wordGuessDetail((await ctx.db.get(row.detailId as Id<"wordGuessHistory">))!);
         return {
           id: row._id,
           playedAt: row._creationTime,

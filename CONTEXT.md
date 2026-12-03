@@ -16,6 +16,9 @@ The games so far:
   final game of *The Devil's Plan* season 3.
 - **Chess** (slug `chess`), real-time on a clock, in two variants: Classic and
   Fischer Random (Chess960).
+- **Word Guess** (slug `word-guess`), a solo five-letter word puzzle with a
+  daily word, in the style of the popular daily word games but with its own
+  name, look and word lists.
 
 ## Tech stack
 
@@ -128,6 +131,9 @@ History is split into a generic layer every game shares and a table per game:
 - `eqGuessHistory`: Equation Guess's own table, with both secrets, who won,
   why, and how many attempts and rounds it took. One row per match, shared by
   both players' `gameHistory` rows.
+- `wordGuessHistory`: one row per finished Word Guess game: daily or
+  practice, the date, the answer, every guess and its clues, and hard mode.
+  Solo games pass one player to `recordResults`, where no winner means a loss.
 - `chessHistory`: the variant, who played which color, the winner and how it
   ended, the start and final positions (FEN), every move in SAN, and the
   clock.
@@ -190,6 +196,34 @@ browser.
   `--board-*` CSS variables, and the pieces are SVGs drawn for the site
   (`src/components/chess/pieces.tsx`). Move, capture, check and castle each
   have their own sound.
+
+## Word Guess
+
+- **Rules.** Six tries to find a five-letter word. Clues work like Equation
+  Guess (greens first, then yellows from the letters left), but a missing
+  letter is gray (`--word-miss`), not red, so a full board stays readable.
+  Rules are in `convex/lib/wordGuess.ts`.
+- **Word lists** are in `convex/lib/words/`, as five-letter words run
+  together. `answers.ts` (about 2,000 words) is SCOWL's common words (level
+  35 and below) that ENABLE also has, minus simple plurals, past tenses and
+  offensive words; only the server imports it. `allowed.ts` (about 8,800
+  words) is every five-letter ENABLE word plus SCOWL up to level 70, and the
+  browser uses it to reject unknown words at once. We don't use the New York
+  Times lists: they're that game's own content.
+- **Daily words** follow the player's local date, which the browser sends.
+  The server accepts only dates within a day of today in UTC, so nobody can
+  ask for tomorrow's word. The order is a shuffle of the answer list seeded
+  by the `WORD_SEED` environment variable, so reading the public repo doesn't
+  give the answers away. Puzzle #1 is 4 December 2026.
+- **The answer stays on the server** until the game ends. A game is created
+  by its first guess. Practice keeps the latest game; "New word" lets the
+  next guess start another.
+- **Hard mode** is a per-player setting (`wordPlayers`): greens must stay put
+  and every revealed letter must be used. It can be turned off at any time
+  but only turned on before a game's first guess.
+- **Stats** (played, win %, streak, best streak, guess distribution) cover
+  daily words only. A streak counts days in a row won and stays alive until
+  a day is missed.
 
 ## Adding a game
 

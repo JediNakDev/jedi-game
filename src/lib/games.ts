@@ -1,4 +1,4 @@
-import { ChessKnight, SquareEqual, type LucideIcon } from "lucide-react";
+import { ChessKnight, SquareEqual, WholeWord, type LucideIcon } from "lucide-react";
 
 export type Game = {
   slug: string;
@@ -25,5 +25,13 @@ export const games: Game[] = [
       "Real-time chess against a friend, on a clock you pick. Play the classic setup or Fischer Random, where the back row is shuffled.",
     icon: ChessKnight,
     color: "#f76b15",
+  },
+  {
+    slug: "word-guess",
+    name: "Word Guess",
+    description:
+      "A solo daily puzzle. Find the five-letter word in six tries, with green, yellow and gray clues. Practice words any time.",
+    icon: WholeWord,
+    color: "#30a46c",
   },
 ];
