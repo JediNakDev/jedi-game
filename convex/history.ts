@@ -1,5 +1,9 @@
+import { getAuthUserId } from "@convex-dev/auth/server";
+import { paginationOptsValidator } from "convex/server";
+import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { MutationCtx } from "./_generated/server";
+import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { displayName } from "./users";
 
 type CatalogEntry = Pick<Doc<"games">, "slug" | "name" | "historyTable">;
 
@@ -34,3 +38,71 @@ export async function recordResults(
     await ctx.db.insert("gameHistory", { userId, gameId, result, detailId });
   }
 }
+
+// --- Reading history ----------------------------------------------------------
+
+/** The caller's side of one finished Equation Guess match. */
+async function eqGuessDetail(ctx: QueryCtx, match: Doc<"eqGuessHistory">, userId: Id<"users">) {
+  const isHost = match.hostId === userId;
+  const opponentId = isHost ? match.guestId : match.hostId;
+  return {
+    kind: "eqGuessHistory" as const,
+    opponentName: await displayName(ctx, opponentId),
+    yourSecret: (isHost ? match.hostSecret : match.guestSecret) ?? null,
+    theirSecret: (isHost ? match.guestSecret : match.hostSecret) ?? null,
+    endReason: match.endReason,
+    rounds: match.rounds,
+    attempts: match.attempts,
+  };
+}
+
+/** The signed-in player's finished matches across every game, newest first. */
+export const mine = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const userId = (await getAuthUserId(ctx)) as Id<"users"> | null;
+    if (userId === null) return { page: [], isDone: true, continueCursor: "" };
+
+    const results = await ctx.db
+      .query("gameHistory")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .order("desc")
+      .paginate(paginationOpts);
+
+    const page = await Promise.all(
+      results.page.map(async (row) => {
+        const game = (await ctx.db.get(row.gameId))!;
+        // Each game's history table has its own shape; switch on the table name.
+        const detail =
+          game.historyTable === "eqGuessHistory"
+            ? await eqGuessDetail(ctx, (await ctx.db.get(row.detailId))!, userId)
+            : null;
+        return {
+          id: row._id,
+          playedAt: row._creationTime,
+          result: row.result,
+          game: { name: game.name, slug: game.slug },
+          detail,
+        };
+      }),
+    );
+    return { ...results, page };
+  },
+});
+
+/** Win, draw and loss totals for the signed-in player. */
+export const totals = query({
+  args: {},
+  returns: v.object({ win: v.number(), draw: v.number(), loss: v.number() }),
+  handler: async (ctx) => {
+    const counts = { win: 0, draw: 0, loss: 0 };
+    const userId = (await getAuthUserId(ctx)) as Id<"users"> | null;
+    if (userId === null) return counts;
+    const rows = await ctx.db
+      .query("gameHistory")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    for (const row of rows) counts[row.result]++;
+    return counts;
+  },
+});

@@ -1,0 +1,187 @@
+"use client";
+
+import Link from "next/link";
+import type { CSSProperties } from "react";
+import { usePaginatedQuery, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EquationCells } from "@/components/eq-guess/equation-cells";
+import { api } from "../../convex/_generated/api";
+
+type Match = FunctionReturnType<typeof api.history.mine>["page"][number];
+type Result = Match["result"];
+
+const resultStyle: Record<Result, { word: string; color: string; ink: string }> = {
+  win: { word: "Won", color: "var(--eq-green)", ink: "#fff" },
+  draw: { word: "Draw", color: "var(--eq-yellow)", ink: "#1d1b3f" },
+  loss: { word: "Lost", color: "var(--eq-red)", ink: "#fff" },
+};
+
+const delay = (ms: number) => ({ "--delay": `${ms}ms` }) as CSSProperties;
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+const steps: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["second", 60],
+  ["minute", 60],
+  ["hour", 24],
+  ["day", 7],
+  ["week", 4.35],
+  ["month", 12],
+  ["year", Infinity],
+];
+
+/** "3 minutes ago", "yesterday", "last week"... */
+function ago(time: number) {
+  let value = (time - Date.now()) / 1000;
+  for (const [unit, size] of steps) {
+    if (Math.abs(value) < size) return relative.format(Math.round(value), unit);
+    value /= size;
+  }
+  return "";
+}
+
+function Totals() {
+  const totals = useQuery(api.history.totals);
+  const played = totals ? totals.win + totals.draw + totals.loss : 0;
+  const tiles: { result: Result; label: string }[] = [
+    { result: "win", label: "Wins" },
+    { result: "draw", label: "Draws" },
+    { result: "loss", label: "Losses" },
+  ];
+
+  return (
+    <div className="flex flex-col gap-3">
+      <ul className="grid grid-cols-3 gap-2 sm:max-w-md sm:gap-3">
+        {tiles.map(({ result, label }, i) => (
+          <li
+            key={result}
+            className="anim-drop flex aspect-square flex-col items-center justify-center rounded-2xl shadow-[inset_0_-5px_0_rgb(0_0_0/0.2)]"
+            style={{ background: resultStyle[result].color, color: resultStyle[result].ink, ...delay(150 + i * 90) }}
+          >
+            <span className="text-4xl font-extrabold tabular-nums sm:text-5xl">{totals ? totals[result] : "–"}</span>
+            <span className="text-sm font-semibold">{label}</span>
+          </li>
+        ))}
+      </ul>
+      {played > 0 && totals ? (
+        <p className="text-sm text-muted-foreground">
+          {plural(played, "match")} played, {Math.round((totals.win / played) * 100)}% won.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** One line on how an Equation Guess match ended, from the player's side. */
+function eqGuessStory(result: Result, d: NonNullable<Match["detail"]>) {
+  const story =
+    d.endReason === "noShow"
+      ? "Neither of you locked in an equation."
+      : d.endReason === "forfeit"
+        ? result === "win"
+          ? `${d.opponentName} didn't lock in an equation.`
+          : "You didn't lock in an equation in time."
+        : result === "win"
+          ? `You cracked it in ${plural(d.rounds, "round")}.`
+          : `${d.opponentName} cracked yours in ${plural(d.rounds, "round")}.`;
+  return d.attempts > 1 ? `${story} Replayed ${plural(d.attempts - 1, "time")} after a tie.` : story;
+}
+
+function MatchCard({ match, index }: { match: Match; index: number }) {
+  const style = resultStyle[match.result];
+  const d = match.detail;
+
+  return (
+    <li
+      className="anim-rise flex overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border)]"
+      style={delay(Math.min(index, 8) * 50)}
+    >
+      <span aria-hidden className="w-2 shrink-0" style={{ background: style.color }} />
+      <div className="flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 sm:px-5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span
+            className="rounded-md px-2 py-0.5 text-sm font-bold"
+            style={{ background: style.color, color: style.ink }}
+          >
+            {style.word}
+          </span>
+          <span className="font-bold">
+            {match.game.name}
+            {d ? <span className="font-normal text-muted-foreground"> vs </span> : null}
+            {d?.opponentName}
+          </span>
+          <time
+            className="ml-auto text-sm text-muted-foreground"
+            dateTime={new Date(match.playedAt).toISOString()}
+            title={new Date(match.playedAt).toLocaleString()}
+          >
+            {ago(match.playedAt)}
+          </time>
+        </div>
+        {d ? (
+          <>
+            <p className="text-muted-foreground">{eqGuessStory(match.result, d)}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Secret label="Your equation" value={d.yourSecret} />
+              <Secret label={`${d.opponentName}'s equation`} value={d.theirSecret} />
+            </div>
+          </>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+function Secret({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-semibold">{label}</span>
+      {value ? (
+        <EquationCells value={value} size="sm" label={`${label}: ${value}`} />
+      ) : (
+        <span className="text-sm text-muted-foreground">Never locked in.</span>
+      )}
+    </div>
+  );
+}
+
+export function MatchHistory() {
+  const { results, status, loadMore } = usePaginatedQuery(api.history.mine, {}, { initialNumItems: 15 });
+
+  return (
+    <div className="flex flex-col gap-10">
+      <Totals />
+      {status === "LoadingFirstPage" ? (
+        <div className="min-h-48" aria-busy="true" />
+      ) : results.length === 0 ? (
+        <div className="anim-rise flex flex-col items-start gap-4 rounded-2xl border-2 border-dashed px-6 py-10">
+          <p className="text-xl font-bold">No matches yet.</p>
+          <p className="text-muted-foreground">Finish a game and it shows up here.</p>
+          <Link href="/" className={buttonVariants({ size: "lg" })}>
+            Pick a game
+          </Link>
+        </div>
+      ) : (
+        <section aria-label="Matches" className="flex flex-col gap-3">
+          <ol className="flex flex-col gap-3">
+            {results.map((match, i) => (
+              <MatchCard key={match.id} match={match} index={i} />
+            ))}
+          </ol>
+          {status === "CanLoadMore" || status === "LoadingMore" ? (
+            <Button
+              variant="outline"
+              size="lg"
+              className="self-start"
+              disabled={status === "LoadingMore"}
+              onClick={() => loadMore(15)}
+            >
+              {status === "LoadingMore" ? "Loading…" : "Show older matches"}
+            </Button>
+          ) : null}
+        </section>
+      )}
+    </div>
+  );
+}

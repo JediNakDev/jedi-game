@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { Button } from "@/components/ui/button";
+import { History } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { SoundToggle } from "@/components/sound-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { api } from "../../convex/_generated/api";
@@ -25,6 +26,10 @@ export function SiteHeader() {
         <ThemeToggle />
         {viewer ? (
           <>
+            <Link href="/history" aria-label="Your matches" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+              <History />
+              <span className="hidden sm:inline">Matches</span>
+            </Link>
             <span className="hidden text-muted-foreground sm:inline">
               {viewer.isGuest ? "Playing as " : "Signed in as "}
               <span className="font-medium text-foreground">{viewer.name}</span>

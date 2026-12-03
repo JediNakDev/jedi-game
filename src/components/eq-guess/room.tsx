@@ -428,6 +428,9 @@ function FinishedView({ game, opponentName }: { game: Game; opponentName: string
         <Button size="lg" className="h-11 text-base" onClick={() => create().then((code) => router.push(`/games/eq-guess/${code}`))}>
           Create a new room
         </Button>
+        <Link href="/history" className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 text-base" })}>
+          Your matches
+        </Link>
         <Link href="/" className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 text-base" })}>
           Back to all games
         </Link>

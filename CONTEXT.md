@@ -94,6 +94,13 @@ History is split into a generic layer every game shares and a table per game:
 
 `recordResults` in `convex/history.ts` writes the generic rows.
 
+The **Your matches** page (`/history`, linked from the header and the end of a
+match) shows win, draw and loss totals as clue-colored tiles, then every match
+newest first, 15 at a time. `history.mine` reads a page of `gameHistory` rows
+and fills in each one from its game's history table by switching on
+`games.historyTable`. A new game adds a case there and a way to show its
+detail on the page.
+
 ## Equation Guess rules
 
 - An equation is exactly 9 cells, one character per cell, from `0-9` and
