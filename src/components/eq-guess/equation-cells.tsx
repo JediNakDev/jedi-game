@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { CELLS, displayChar, type Mark } from "../../../convex/lib/eqGuess";
 import { cn } from "@/lib/utils";
 
@@ -12,13 +13,17 @@ const markName: Record<Mark, string> = {
   r: "not in the equation",
 };
 
-/** A row of nine cells. Cells with marks show their traffic-light color. */
+/**
+ * A row of nine cells. Cells with marks show their traffic-light color and
+ * flip in one after another; typed cells pop in while `editing`.
+ */
 export function EquationCells({
   value,
   marks,
   cursor,
   size = "md",
   label,
+  editing = false,
 }: {
   value: string;
   marks?: string | null;
@@ -26,6 +31,7 @@ export function EquationCells({
   cursor?: number;
   size?: "sm" | "md";
   label?: string;
+  editing?: boolean;
 }) {
   return (
     <ol
@@ -37,7 +43,9 @@ export function EquationCells({
         const mark = marks?.[i] as Mark | undefined;
         return (
           <li
-            key={i}
+            // A new key remounts the cell, which replays its animation.
+            key={`${i}${char ?? ""}${mark ?? ""}`}
+            style={{ "--i": i } as CSSProperties}
             aria-label={char ? `${displayChar(char)}${mark ? `, ${markName[mark]}` : ""}` : "empty"}
             className={cn(
               "grid aspect-square place-items-center font-bold tabular-nums select-none",
@@ -48,6 +56,7 @@ export function EquationCells({
                   ? "bg-card shadow-[inset_0_0_0_2px_var(--input)]"
                   : "shadow-[inset_0_0_0_2px_var(--border)]",
               cursor === i && "shadow-[inset_0_0_0_2px_var(--ring)]",
+              mark ? "anim-flip" : editing && char && "anim-pop",
             )}
           >
             {char ? displayChar(char) : null}

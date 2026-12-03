@@ -3,7 +3,7 @@ import { RequireAuth } from "@/components/require-auth";
 import { SiteHeader } from "@/components/site-header";
 import { EqGuessRoom } from "@/components/eq-guess/room";
 
-export const metadata = { title: "eq-guess | Jedi Games" };
+export const metadata = { title: "Equation Guess | Jedi Games" };
 
 const roomFallback = <div className="min-h-96" aria-busy="true" />;
 

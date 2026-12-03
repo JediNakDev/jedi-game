@@ -15,3 +15,43 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Jedi Games
+
+Read [CONTEXT.md](CONTEXT.md) first: it holds the tech stack, design
+decisions, data model and game rules. Keep it, this file and README.md up to
+date when you change any of them.
+
+### Stack
+
+Next.js 16 App Router, React 19, TypeScript, Convex + Convex Auth v2
+(components), Tailwind CSS v4, shadcn/ui (base-nova on Base UI), Lucide
+icons, Web Audio API for sound. Deployed on Vercel with a Vercel-managed
+Convex project.
+
+### Rules
+
+- **Game logic runs in Convex.** Clients may check input for instant
+  feedback, but every rule is enforced in a mutation. Never send a player
+  anything they shouldn't see yet (secrets, unmarked guesses).
+- **Finished matches write history.** Call `recordResults` from
+  `convex/history.ts` with a row in the game's own history table. See
+  "Match history" in CONTEXT.md.
+- **Colors come from CSS variables** in `src/app/globals.css`. Support light
+  and dark.
+- **Motion uses the shared classes** in `globals.css` (`anim-*`), which
+  respect reduced motion. Don't add a motion library.
+- **Sound goes through `play()`** in `src/lib/sound.ts`, which respects the
+  mute toggle. Don't add audio files.
+- **Mobile first.** Check every screen at 375px wide.
+- **Base UI, not Radix.** No `asChild`; style links with `buttonVariants`.
+- Client hooks that read the URL (`useParams`, `useSearchParams`) must sit
+  inside `<Suspense>` because `cacheComponents` is on.
+- Next keeps a page's client state between visits, so always reset busy
+  flags after async work.
+
+### Checks
+
+Run `npx tsc --noEmit && npm run lint && npm run build` before pushing, and
+`npx convex dev --once` after changing anything in `convex/`. Chain them with
+`&&` so a failure stops the push.

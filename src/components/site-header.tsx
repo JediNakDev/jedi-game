@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { Button } from "@/components/ui/button";
+import { SoundToggle } from "@/components/sound-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { api } from "../../convex/_generated/api";
 
@@ -19,13 +20,14 @@ export function SiteHeader() {
       >
         Jedi Games
       </Link>
-      <div className="flex items-center gap-2 text-sm">
+      <div className="flex items-center gap-1 text-sm sm:gap-2">
+        <SoundToggle />
         <ThemeToggle />
         {viewer ? (
           <>
             <span className="hidden text-muted-foreground sm:inline">
               {viewer.isGuest ? "Playing as " : "Signed in as "}
-            <span className="font-medium text-foreground">{viewer.name}</span>
+              <span className="font-medium text-foreground">{viewer.name}</span>
             </span>
             <Button variant="ghost" size="sm" onClick={() => void signOut()}>
               Sign out

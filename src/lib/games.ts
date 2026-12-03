@@ -12,7 +12,7 @@ export type Game = {
 export const games: Game[] = [
   {
     slug: "eq-guess",
-    name: "eq-guess",
+    name: "Equation Guess",
     description:
       "Two players, two hidden equations. Crack your opponent's nine-cell equation from green, yellow and red clues before they crack yours.",
     icon: SquareEqual,

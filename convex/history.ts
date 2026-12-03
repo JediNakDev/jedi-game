@@ -9,7 +9,12 @@ async function gameIdFor(ctx: MutationCtx, entry: CatalogEntry) {
     .query("games")
     .withIndex("by_slug", (q) => q.eq("slug", entry.slug))
     .unique();
-  return game?._id ?? (await ctx.db.insert("games", entry));
+  if (game === null) return await ctx.db.insert("games", entry);
+  // The code is the source of truth, so a renamed game updates its row.
+  if (game.name !== entry.name || game.historyTable !== entry.historyTable) {
+    await ctx.db.patch(game._id, { name: entry.name, historyTable: entry.historyTable });
+  }
+  return game._id;
 }
 
 /**

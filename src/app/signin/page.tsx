@@ -117,14 +117,14 @@ export default function SignInPage() {
 
   return (
     <main className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-12 px-4 py-16 sm:px-6 md:grid-cols-[1.1fr_1fr]">
-      <div>
+      <div className="anim-rise">
         <div className="flex items-center justify-between">
           <p className="text-lg font-extrabold tracking-tight">Jedi Games</p>
           <span className="md:hidden">
             <ThemeToggle />
           </span>
         </div>
-        <h1 className="mt-6 max-w-[12ch] text-5xl leading-[0.95] font-extrabold tracking-[-0.035em] sm:text-6xl">
+        <h1 key={mode} className="anim-rise mt-6 max-w-[12ch] text-5xl leading-[0.95] font-extrabold tracking-[-0.035em] sm:text-6xl">
           {isSignIn ? "Welcome back." : "Make an account."}
         </h1>
         <p className="mt-4 max-w-prose text-lg text-muted-foreground">
@@ -136,8 +136,8 @@ export default function SignInPage() {
           {shelfPreview.map((game, i) => (
             <span
               key={game.slug}
-              className="cart w-20 pt-6"
-              style={{ "--cart": game.color, rotate: `${(i - 2) * 3}deg` } as CSSProperties}
+              className="anim-drop cart w-20 pt-6"
+              style={{ "--cart": game.color, rotate: `${(i - 2) * 3}deg`, "--delay": `${250 + i * 90}ms` } as CSSProperties}
             >
               <span className="grid h-12 place-items-center rounded-md bg-card">
                 <game.icon className="size-5" style={{ color: game.color }} strokeWidth={2.5} />
@@ -151,8 +151,11 @@ export default function SignInPage() {
         <ThemeToggle />
       </div>
 
-      <form onSubmit={onSubmit} className="flex flex-col gap-5 rounded-2xl bg-card p-6 shadow-[inset_0_0_0_1px_var(--border)] sm:p-8">
-        <div className="flex flex-col gap-2.5">
+      <form
+        onSubmit={onSubmit}
+        style={{ "--delay": "120ms" } as CSSProperties}
+        className="anim-rise flex flex-col gap-5 rounded-2xl bg-card p-6 shadow-[inset_0_0_0_1px_var(--border)] sm:p-8">
+        <div className="flex flex-col">
           <Button
             type="button"
             variant="outline"
@@ -222,16 +225,17 @@ export default function SignInPage() {
             {isSignIn ? "Create an account" : "Sign in"}
           </button>
         </p>
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          disabled={pending}
-          onClick={() => void playAsGuest()}
-          className="h-11 text-base"
-        >
-          Play as guest
-        </Button>
+        <p className="-mt-2 text-center text-sm text-muted-foreground">
+          Just want to play?{" "}
+          <button
+            type="button"
+            disabled={pending}
+            className="rounded font-semibold text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring disabled:opacity-50"
+            onClick={() => void playAsGuest()}
+          >
+            Play as guest
+          </button>
+        </p>
       </form>
     </main>
   );

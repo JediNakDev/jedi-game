@@ -53,7 +53,7 @@ export function GameCatalog() {
       </div>
 
       <p className="text-sm text-muted-foreground" aria-live="polite">
-        {q ? `${visible.length} of ${games.length} games match “${query.trim()}”` : `${games.length} games`}
+        {q ? `${visible.length} of ${games.length} games match “${query.trim()}”` : `${games.length} ${games.length === 1 ? "game" : "games"}`}
       </p>
 
       {visible.length === 0 ? (
@@ -63,8 +63,8 @@ export function GameCatalog() {
         </div>
       ) : view === "grid" ? (
         <ul className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((game) => (
-            <li key={game.slug}>
+          {visible.map((game, i) => (
+            <li key={game.slug} className="anim-drop" style={{ "--delay": `${200 + i * 90}ms` } as CSSProperties}>
               <Link href={`/games/${game.slug}`} className="cart" style={{ "--cart": game.color } as CSSProperties}>
                 <div className="flex h-full flex-col gap-4 rounded-lg bg-card p-5 text-card-foreground">
                   <game.icon className="size-9" style={{ color: game.color }} strokeWidth={2.25} aria-hidden />
@@ -79,8 +79,8 @@ export function GameCatalog() {
         </ul>
       ) : (
         <ul className="flex flex-col gap-2.5">
-          {visible.map((game) => (
-            <li key={game.slug}>
+          {visible.map((game, i) => (
+            <li key={game.slug} className="anim-rise" style={{ "--delay": `${i * 60}ms` } as CSSProperties}>
               <Link href={`/games/${game.slug}`} className="spine" style={{ "--cart": game.color } as CSSProperties}>
                 <span className="spine-grip">
                   <game.icon className="size-5" strokeWidth={2.5} aria-hidden />

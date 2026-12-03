@@ -7,6 +7,7 @@ import { ConvexError } from "convex/values";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { play } from "@/lib/sound";
 import { api } from "../../../convex/_generated/api";
 
 export function errorText(e: unknown) {
@@ -22,6 +23,7 @@ export function EqGuessLobby() {
   const [pending, setPending] = useState(false);
 
   async function startGame() {
+    play("submit");
     setPending(true);
     setError(null);
     try {
@@ -29,12 +31,14 @@ export function EqGuessLobby() {
     } catch (e) {
       setError(errorText(e));
       setPending(false);
+      play("error");
     }
   }
 
   async function joinGame(e: FormEvent) {
     e.preventDefault();
     const trimmed = code.trim().toUpperCase();
+    play("submit");
     setPending(true);
     setError(null);
     try {
@@ -43,6 +47,7 @@ export function EqGuessLobby() {
     } catch (e) {
       setError(errorText(e));
       setPending(false);
+      play("error");
     }
   }
 

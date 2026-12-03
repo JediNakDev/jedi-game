@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { CornerDownLeft, Delete } from "lucide-react";
 import { ALLOWED, CELLS, DIGITS, displayChar, type Check, type Mark } from "../../../convex/lib/eqGuess";
 import { Button } from "@/components/ui/button";
+import { play } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { EquationCells } from "./equation-cells";
 
@@ -35,25 +36,40 @@ export function EquationEntry({
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Bumped to replay the shake on the cells.
+  const [shakes, setShakes] = useState(0);
 
   const full = value.length === CELLS;
   const verdict = full && check ? check(value) : null;
   const problem = error ?? (verdict && !verdict.ok ? verdict.reason : null);
 
+  function reject() {
+    setShakes((n) => n + 1);
+    play("error");
+  }
   function type(char: string) {
+    if (value.length >= CELLS) return reject();
     setError(null);
-    setValue((v) => (v.length < CELLS ? v + char : v));
+    setValue(value + char);
+    play("tap");
   }
   function erase() {
+    if (value.length === 0) return;
     setError(null);
-    setValue((v) => v.slice(0, -1));
+    setValue(value.slice(0, -1));
+    play("erase");
   }
   async function submit() {
-    if (!full || pending || (verdict && !verdict.ok)) return;
+    if (pending) return;
+    if (!full || (verdict && !verdict.ok)) return reject();
     setPending(true);
+    play("submit");
     const message = await onSubmit(value);
     setPending(false);
-    if (message) setError(message);
+    if (message) {
+      setError(message);
+      reject();
+    }
   }
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
@@ -81,7 +97,7 @@ export function EquationEntry({
       onClick={() => type(char)}
       aria-label={char === "^" ? "Exponent" : displayChar(char)}
       className={cn(
-        "h-12 min-w-0 flex-1 px-0 text-lg font-bold tabular-nums",
+        "h-12 min-w-0 flex-1 px-0 text-lg font-bold tabular-nums transition-[scale,background-color] active:scale-90",
         keyMarks?.get(char) && keyTone[keyMarks.get(char)!],
       )}
     >
@@ -91,12 +107,17 @@ export function EquationEntry({
 
   return (
     <div className="flex max-w-[30rem] flex-col gap-4">
-      <EquationCells value={value} cursor={full ? undefined : value.length} label="Your entry" />
+      <div key={shakes} className={shakes ? "anim-shake" : undefined}>
+        <EquationCells value={value} cursor={full ? undefined : value.length} label="Your entry" editing />
+      </div>
       <p role="status" className={cn("min-h-5 text-sm", problem ? "font-medium text-destructive" : "text-muted-foreground")}>
         {problem ?? (full ? "Ready. Press Enter or the button." : `${CELLS - value.length} cells left.`)}
       </p>
       <div className="flex flex-col gap-1.5">
-        <div className="flex gap-1.5">{DIGITS.slice(1).split("").map(key)}{key("0")}</div>
+        <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
+          {DIGITS.slice(1).split("").map(key)}
+          {key("0")}
+        </div>
         <div className="flex gap-1.5">
           {SYMBOL_KEYS.map(key)}
           <Button
@@ -105,7 +126,7 @@ export function EquationEntry({
             disabled={pending || value.length === 0}
             onClick={erase}
             aria-label="Delete"
-            className="h-12 min-w-0 flex-[1.6] px-0"
+            className="h-12 min-w-0 flex-[1.6] px-0 transition-[scale] active:scale-90"
           >
             <Delete />
           </Button>

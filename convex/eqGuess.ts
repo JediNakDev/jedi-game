@@ -13,7 +13,7 @@ import { checkGuess, checkSecret, markGuess } from "./lib/eqGuess";
 import { recordResults } from "./history";
 import { displayName } from "./users";
 
-const eqGuessCatalog = { slug: "eq-guess", name: "eq-guess", historyTable: "eqGuessHistory" } as const;
+const eqGuessCatalog = { slug: "eq-guess", name: "Equation Guess", historyTable: "eqGuessHistory" } as const;
 
 /** Time to write a secret equation, and to make each guess. */
 export const PHASE_MS = 5 * 60 * 1000;

@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Check, Copy } from "lucide-react";
 import { checkSecret, type Mark } from "../../../convex/lib/eqGuess";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { play, type Sound } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { api } from "../../../convex/_generated/api";
+import { Confetti } from "./confetti";
 import { Countdown } from "./countdown";
 import { EquationCells } from "./equation-cells";
 import { EquationEntry } from "./equation-entry";
@@ -34,9 +36,39 @@ function bestMarks(rows: Row[]) {
   return best;
 }
 
+/** Seconds between each cell's flip; matches .anim-flip in globals.css. */
+const FLIP_STEP = 0.11;
+const markSound: Record<Mark, Sound> = { g: "markG", y: "markY", r: "markR" };
+
+/** Plays sounds as the match moves on. Nothing plays for the state the page loads with. */
+function useGameSounds(game: Game | null | undefined) {
+  const seen = useRef<Game | null>(null);
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = game ?? null;
+    if (!game || !before || before.code !== game.code) return;
+
+    if (!before.guest && game.guest) play("join");
+    if (game.phase === "setup" && (before.phase !== "setup" || before.attempt !== game.attempt)) play("start");
+    if (!before.opponentLockedIn && game.opponentLockedIn) play("submit");
+
+    let after = 0;
+    const marked = game.yourGuesses.filter((r) => r.marks);
+    if (marked.length > before.yourGuesses.filter((r) => r.marks).length) {
+      const marks = marked.at(-1)!.marks!;
+      [...marks].forEach((m, i) => play(markSound[m as Mark], i * FLIP_STEP + 0.1));
+      after = marks.length * FLIP_STEP + 0.4;
+    }
+    if (game.phase === "finished" && before.phase !== "finished" && game.result) {
+      play(game.result.outcome === "won" ? "win" : "lose", after);
+    }
+  }, [game]);
+}
+
 export function EqGuessRoom() {
   const { code } = useParams<{ code: string }>();
   const game = useQuery(api.eqGuess.get, { code });
+  useGameSounds(game);
 
   if (game === undefined) return <div className="min-h-96" aria-busy="true" />;
   if (game === null) {
@@ -67,6 +99,7 @@ export function EqGuessRoom() {
         </div>
       )}
 
+      <div key={`${game.phase}-${game.attempt}`} className="anim-rise">
       {game.phase === "waiting" ? (
         <WaitingRoom game={game} />
       ) : game.role === "visitor" ? (
@@ -81,6 +114,7 @@ export function EqGuessRoom() {
       ) : (
         <FinishedView game={game} opponentName={opponentName} />
       )}
+      </div>
     </div>
   );
 }
@@ -97,7 +131,7 @@ function Notice({ title, children }: { title: string; children?: ReactNode }) {
 function BackLink() {
   return (
     <Link href="/games/eq-guess" className={buttonVariants({ variant: "outline", size: "lg" })}>
-      Back to eq-guess
+      Back to Equation Guess
     </Link>
   );
 }
@@ -105,15 +139,23 @@ function BackLink() {
 function PlayerSlot({ label, name, you }: { label: string; name: string | null; you: boolean }) {
   return (
     <li
+      key={name ?? "empty"}
       className={cn(
         "flex min-h-24 flex-col justify-center gap-1 rounded-2xl px-5 py-4",
-        name ? "bg-card shadow-[inset_0_0_0_1px_var(--border)]" : "border-2 border-dashed border-border",
+        name ? "anim-sink bg-card shadow-[inset_0_0_0_1px_var(--border)]" : "border-2 border-dashed border-border",
       )}
     >
       <span className="text-sm text-muted-foreground">{label}</span>
-      <span className={cn("text-xl font-bold", !name && "text-muted-foreground")}>
-        {name ? `${name}${you ? " (you)" : ""}` : "Waiting for someone to join…"}
-      </span>
+      {name ? (
+        <span className="text-xl font-bold break-words">
+          {name}
+          {you ? " (you)" : ""}
+        </span>
+      ) : (
+        <span className="anim-breathe waiting-dots text-xl font-bold text-muted-foreground">
+          Waiting for someone to join
+        </span>
+      )}
     </li>
   );
 }
@@ -139,7 +181,13 @@ function WaitingRoom({ game }: { game: Game }) {
       <div className="flex flex-col gap-3">
         <h2 className="text-3xl font-extrabold tracking-[-0.03em]">
           {game.role === "visitor" ? `${game.host.name}'s room` : "Room"}{" "}
-          <span className="whitespace-nowrap tracking-[0.06em]">{game.code}</span>
+          <span className="inline-flex whitespace-nowrap tracking-[0.06em]">
+            {[...game.code].map((c, i) => (
+              <span key={i} className="anim-drop inline-block" style={{ "--delay": `${150 + i * 70}ms` } as CSSProperties}>
+                {c}
+              </span>
+            ))}
+          </span>
         </h2>
         {game.isHost && !full ? (
           <div className="flex flex-wrap items-center gap-3">
@@ -183,7 +231,9 @@ function WaitingRoom({ game }: { game: Game }) {
             </p>
           </>
         ) : game.role === "player" ? (
-          <p className="text-lg text-muted-foreground">You&apos;re in. Waiting for {game.host.name} to start the game.</p>
+          <p className="waiting-dots text-lg text-muted-foreground">
+            You&apos;re in. Waiting for {game.host.name} to start the game
+          </p>
         ) : full ? (
           <p className="text-lg text-muted-foreground">This room already has two players.</p>
         ) : (
@@ -240,7 +290,7 @@ function SetupView({ game, opponentName }: { game: Game; opponentName: string })
         <div className="flex flex-col gap-4">
           <h2 className="text-3xl font-extrabold tracking-[-0.03em]">Locked in.</h2>
           <EquationCells value={game.yourSecret} label="Your secret equation" />
-          <p className="text-muted-foreground">Waiting for {opponentName} to lock in theirs.</p>
+          <p className="waiting-dots text-muted-foreground">Waiting for {opponentName} to lock in theirs</p>
         </div>
       )}
     </div>
@@ -252,8 +302,8 @@ function GuessRows({ rows, empty }: { rows: Row[]; empty: string }) {
   return (
     <ol className="flex flex-col gap-1.5">
       {rows.map((row) => (
-        <li key={row.round} className="flex items-center gap-3">
-          <span className="w-6 shrink-0 text-right text-sm text-muted-foreground tabular-nums">{row.round}</span>
+        <li key={row.round} className="anim-rise flex items-center gap-2 sm:gap-3">
+          <span className="w-5 shrink-0 text-right text-sm text-muted-foreground tabular-nums">{row.round}</span>
           <div className="flex-1">
             <EquationCells value={row.guess} marks={row.marks} label={`Round ${row.round} guess`} />
           </div>
@@ -274,7 +324,7 @@ function GuessingView({ game, opponentName }: { game: Game; opponentName: string
         </h2>
         <GuessRows rows={game.yourGuesses} empty="No guesses yet. Your clues will show up here." />
         {game.youGuessedThisRound ? (
-          <p className="rounded-xl bg-muted px-4 py-3 font-medium">
+          <p className="anim-rise rounded-xl bg-muted px-4 py-3 font-medium">
             Guess sent. Clues appear when {opponentName} guesses or the time runs out.
           </p>
         ) : (
@@ -302,9 +352,11 @@ function GuessingView({ game, opponentName }: { game: Game; opponentName: string
             {opponentName}&apos;s guesses
           </h2>
           <p className="text-sm text-muted-foreground">
-            {game.opponentGuessedThisRound
-              ? `${opponentName} has guessed this round.`
-              : `${opponentName} is still thinking.`}
+            {game.opponentGuessedThisRound ? (
+              `${opponentName} has guessed this round.`
+            ) : (
+              <span className="waiting-dots">{opponentName} is still thinking</span>
+            )}
           </p>
           <SmallRows rows={game.opponentGuesses} />
         </div>
@@ -318,7 +370,7 @@ function SmallRows({ rows }: { rows: Row[] }) {
   return (
     <ol className="flex flex-col gap-1">
       {rows.map((row) => (
-        <li key={row.round}>
+        <li key={row.round} className="anim-rise">
           <EquationCells value={row.guess} marks={row.marks} size="sm" label={`Their round ${row.round} guess`} />
         </li>
       ))}
@@ -332,18 +384,25 @@ function FinishedView({ game, opponentName }: { game: Game; opponentName: string
   const result = game.result;
   const title = result?.outcome === "won" ? "You won." : result?.outcome === "lost" ? "You lost." : "No winner.";
 
+  const won = result?.outcome === "won";
+
   return (
     <div className="flex flex-col gap-8">
+      {won ? <Confetti /> : null}
       <div>
         <h2
           className={cn(
-            "text-5xl font-extrabold tracking-[-0.035em] sm:text-6xl",
-            result?.outcome === "won" && "text-(--eq-green)",
+            "origin-left text-5xl font-extrabold tracking-[-0.035em] sm:text-6xl",
+            won ? "anim-slam text-(--eq-green)" : "anim-sink",
           )}
         >
           {title}
         </h2>
-        {result ? <p className="mt-3 max-w-prose text-lg text-muted-foreground">{result.reason}</p> : null}
+        {result ? (
+          <p className="anim-rise mt-3 max-w-prose text-lg text-muted-foreground" style={{ "--delay": "400ms" } as CSSProperties}>
+            {result.reason}
+          </p>
+        ) : null}
       </div>
       <div className="grid gap-8 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
