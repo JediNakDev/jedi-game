@@ -9,12 +9,15 @@ https://jedi-game.vercel.app.
   take turns guessing each other's. Every guess comes back lit green, yellow or
   red, and the first to crack the other's equation wins. Heavily inspired by
   the final game of *The Devil's Plan* season 3.
+- **Chess.** Real-time chess against a friend on a clock you choose (10, 5, 3
+  or custom minutes, with +10, +5, no or custom increment). Play Classic or
+  Fischer Random, where the back row is shuffled into one of 960 starts.
 
 ## Features
 
 - Sign in with Google, a username and password, or play as a guest
 - Rooms with a shareable code; the creator starts the game once both players are in
-- Room settings, like requiring every guess to be a true equation
+- Room settings, like requiring every guess to be a true equation or the chess clock
 - Realtime play with server-side rules and turn timers
 - Match history across every game, with win, draw and loss totals
 - Animations, synthesized sound effects and background music, each with its own off switch (and still for reduced-motion users)

@@ -1,6 +1,18 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+export const vChessVariant = v.union(v.literal("classic"), v.literal("fischerRandom"));
+export const vChessEnd = v.union(
+  v.literal("checkmate"),
+  v.literal("resign"),
+  v.literal("timeout"),
+  v.literal("stalemate"),
+  v.literal("insufficient"),
+  v.literal("fiftyMove"),
+  v.literal("repetition"),
+  v.literal("agreement"),
+);
+
 export default defineSchema({
   users: defineTable({
     // Display name from Google. Password and guest users go by their username.
@@ -16,7 +28,7 @@ export default defineSchema({
   games: defineTable({
     slug: v.string(),
     name: v.string(),
-    historyTable: v.literal("eqGuessHistory"),
+    historyTable: v.union(v.literal("eqGuessHistory"), v.literal("chessHistory")),
   }).index("by_slug", ["slug"]),
 
   gameHistory: defineTable({
@@ -24,7 +36,7 @@ export default defineSchema({
     gameId: v.id("games"),
     result: v.union(v.literal("win"), v.literal("draw"), v.literal("loss")),
     // Add each new game's history table to this union.
-    detailId: v.union(v.id("eqGuessHistory")),
+    detailId: v.union(v.id("eqGuessHistory"), v.id("chessHistory")),
   })
     .index("by_user", ["userId"])
     .index("by_user_game", ["userId", "gameId"]),
@@ -44,6 +56,49 @@ export default defineSchema({
     rounds: v.number(),
     strictGuesses: v.optional(v.boolean()),
   }).index("by_match", ["matchId"]),
+
+  // One row per finished chess game, shared by both players' history.
+  chessHistory: defineTable({
+    matchId: v.id("chessGames"),
+    variant: vChessVariant,
+    whiteId: v.id("users"),
+    blackId: v.id("users"),
+    winnerId: v.optional(v.id("users")),
+    endReason: vChessEnd,
+    startFen: v.string(),
+    finalFen: v.string(),
+    // Every move in algebraic notation, like ["e4", "e5", "Nf3"].
+    sans: v.array(v.string()),
+    initialMs: v.number(),
+    incrementMs: v.number(),
+  }).index("by_match", ["matchId"]),
+
+  // --- Chess live games ------------------------------------------------------
+
+  chessGames: defineTable({
+    code: v.string(),
+    variant: vChessVariant,
+    hostId: v.id("users"),
+    guestId: v.optional(v.id("users")),
+    phase: v.union(v.literal("waiting"), v.literal("playing"), v.literal("finished")),
+    // Clock settings, changeable by the host until the game starts.
+    initialMs: v.number(),
+    incrementMs: v.number(),
+    // Set when the game starts. Colors are drawn at random.
+    whiteId: v.optional(v.id("users")),
+    startFen: v.optional(v.string()),
+    fen: v.optional(v.string()),
+    moves: v.array(v.object({ uci: v.string(), san: v.string(), from: v.number(), to: v.number() })),
+    // Repetition key of every position so far, for threefold repetition.
+    keys: v.array(v.string()),
+    whiteMs: v.number(),
+    blackMs: v.number(),
+    // When the side to move's clock started running.
+    turnStartedAt: v.optional(v.number()),
+    drawOfferBy: v.optional(v.id("users")),
+    winnerId: v.optional(v.id("users")),
+    endReason: v.optional(vChessEnd),
+  }).index("by_code", ["code"]),
 
   // --- eq-guess live matches ------------------------------------------------
 

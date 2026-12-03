@@ -14,7 +14,12 @@ export type Sound =
   | "markY"
   | "markR"
   | "win"
-  | "lose";
+  | "lose"
+  | "move"
+  | "capture"
+  | "check"
+  | "castle"
+  | "draw";
 
 const STORAGE_KEY = "sound";
 const CHANGE_EVENT = "soundchange";
@@ -104,12 +109,54 @@ const recipes: Record<Sound, (ac: AudioContext, at: number) => void> = {
       note(ac, f, { at: at + i * 0.09, length: i === 5 ? 0.5 : 0.14, type: "triangle", volume: 0.16 }),
     );
   },
+  move: (ac, at) => {
+    knock(ac, at, { freq: 700 + Math.random() * 120 });
+    note(ac, 196, { at, length: 0.06, type: "sine", volume: 0.12 });
+  },
+  capture: (ac, at) => {
+    knock(ac, at, { freq: 1300, volume: 0.6 });
+    knock(ac, at + 0.045, { freq: 650, volume: 0.45 });
+    note(ac, 150, { at, length: 0.08, type: "triangle", volume: 0.12 });
+  },
+  check: (ac, at) => {
+    knock(ac, at, { freq: 800 });
+    note(ac, 880, { at: at + 0.02, length: 0.09, type: "square", volume: 0.05 });
+    note(ac, 1175, { at: at + 0.1, length: 0.14, type: "square", volume: 0.05 });
+  },
+  castle: (ac, at) => {
+    knock(ac, at, { freq: 750 });
+    knock(ac, at + 0.11, { freq: 620 });
+  },
+  draw: (ac, at) => {
+    [523, 659, 587, 523].forEach((f, i) =>
+      note(ac, f, { at: at + i * 0.13, length: i === 3 ? 0.4 : 0.16, type: "triangle", volume: 0.13 }),
+    );
+  },
   lose: (ac, at) => {
     [392, 349, 311, 262].forEach((f, i) =>
       note(ac, f, { at: at + i * 0.16, length: i === 3 ? 0.5 : 0.18, type: "triangle", volume: 0.14 }),
     );
   },
 };
+
+/** A short knock of filtered noise: a piece set down on wood. */
+function knock(ac: AudioContext, at: number, { freq = 900, volume = 0.5, length = 0.07 } = {}) {
+  const start = ac.currentTime + at;
+  const samples = Math.ceil(ac.sampleRate * length);
+  const buffer = ac.createBuffer(1, samples, ac.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < samples; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / samples) ** 3;
+  const src = ac.createBufferSource();
+  src.buffer = buffer;
+  const filter = ac.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.value = freq;
+  filter.Q.value = 1.4;
+  const gain = ac.createGain();
+  gain.gain.value = volume;
+  src.connect(filter).connect(gain).connect(ac.destination);
+  src.start(start);
+}
 
 /** Plays a sound, optionally `delay` seconds from now. */
 export function play(sound: Sound, delay = 0) {

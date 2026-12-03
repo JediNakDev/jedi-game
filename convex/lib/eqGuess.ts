@@ -14,16 +14,6 @@ export const DIGITS = "0123456789";
 export const SYMBOLS = "+-*/^=";
 export const ALLOWED = DIGITS + SYMBOLS;
 
-/** Room codes skip look-alikes (0/O, 1/I). */
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-/** A random room code, like "K7QXM". The browser picks one up front to open the room right away. */
-export function newRoomCode() {
-  return Array.from({ length: 5 }, () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]).join("");
-}
-
-export const isRoomCode = (code: string) => code.length === 5 && [...code].every((c) => CODE_ALPHABET.includes(c));
-
 /** How each stored character is shown on screen. */
 export const DISPLAY: Record<string, string> = { "-": "−", "*": "×", "/": "÷" };
 

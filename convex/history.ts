@@ -56,6 +56,22 @@ async function eqGuessDetail(ctx: QueryCtx, match: Doc<"eqGuessHistory">, userId
   };
 }
 
+/** The caller's side of one finished chess game. */
+async function chessDetail(ctx: QueryCtx, match: Doc<"chessHistory">, userId: Id<"users">) {
+  const color = match.whiteId === userId ? ("w" as const) : ("b" as const);
+  return {
+    kind: "chessHistory" as const,
+    opponentName: await displayName(ctx, color === "w" ? match.blackId : match.whiteId),
+    color,
+    variant: match.variant,
+    endReason: match.endReason,
+    moves: match.sans.length,
+    finalFen: match.finalFen,
+    initialMs: match.initialMs,
+    incrementMs: match.incrementMs,
+  };
+}
+
 /** The signed-in player's finished matches across every game, newest first. */
 export const mine = query({
   args: { paginationOpts: paginationOptsValidator },
@@ -75,8 +91,8 @@ export const mine = query({
         // Each game's history table has its own shape; switch on the table name.
         const detail =
           game.historyTable === "eqGuessHistory"
-            ? await eqGuessDetail(ctx, (await ctx.db.get(row.detailId))!, userId)
-            : null;
+            ? await eqGuessDetail(ctx, (await ctx.db.get(row.detailId as Id<"eqGuessHistory">))!, userId)
+            : await chessDetail(ctx, (await ctx.db.get(row.detailId as Id<"chessHistory">))!, userId);
         return {
           id: row._id,
           playedAt: row._creationTime,

@@ -1,4 +1,4 @@
-import { SquareEqual, type LucideIcon } from "lucide-react";
+import { ChessKnight, SquareEqual, type LucideIcon } from "lucide-react";
 
 export type Game = {
   slug: string;
@@ -17,5 +17,13 @@ export const games: Game[] = [
       "Two players, two hidden equations. Crack your opponent's nine-cell equation from green, yellow and red clues before they crack yours.",
     icon: SquareEqual,
     color: "#3e63dd",
+  },
+  {
+    slug: "chess",
+    name: "Chess",
+    description:
+      "Real-time chess against a friend, on a clock you pick. Play the classic setup or Fischer Random, where the back row is shuffled.",
+    icon: ChessKnight,
+    color: "#f76b15",
   },
 ];

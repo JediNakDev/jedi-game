@@ -10,8 +10,12 @@ A shelf of small browser games you play against friends. Each game is a
 "cartridge" on the home page. Players sign in with Google, a username and
 password, or as a guest, then create or join a room.
 
-The first game is **Equation Guess** (slug and code name `eq-guess`), heavily
-inspired by the final game of *The Devil's Plan* season 3.
+The games so far:
+
+- **Equation Guess** (slug and code name `eq-guess`), heavily inspired by the
+  final game of *The Devil's Plan* season 3.
+- **Chess** (slug `chess`), real-time on a clock, in two variants: Classic and
+  Fischer Random (Chess960).
 
 ## Tech stack
 
@@ -68,7 +72,8 @@ inspired by the final game of *The Devil's Plan* season 3.
 ### Responsive
 
 Everything must work on a 375px-wide phone. The keypad drops to two rows of
-five digits below the `sm` breakpoint, the guessing view stacks, and
+five digits below the `sm` breakpoint, the guessing view stacks, the chess
+board fills the width with the move list below it, and
 decorations that need room (like the floating tiles on the home page) only
 show on wide screens.
 
@@ -80,17 +85,27 @@ to a full or started room see a notice instead.
 
 - **One page per game.** The lobby (`/games/eq-guess`) and every room
   (`/games/eq-guess/CODE`) are one optional catch-all route rendering
-  `EqGuessApp`, with the same title bar, "?" rules dialog and (in a room)
-  settings button. Moving between lobby and room uses `history.pushState`,
-  which Next.js syncs with `usePathname`, so no page loads from the server.
-- **Fast entry.** The browser picks the room code (`newRoomCode` in
-  `convex/lib/eqGuess.ts`) and switches the URL at once, so the room's query
-  starts while `create` or `join` runs. The server swaps in a fresh code if
-  the suggested one is taken. A slot-machine loader covers the wait, which is
-  mostly network distance to the Convex deployment.
-- **Settings.** Rooms have one setting, *Guesses must be true equations*
-  (`strictGuesses`, off by default). Only the creator can change it, only
-  before the game starts, and the server enforces it on every guess.
+  `EqGuessApp`, with the same title bar (`GameBar`), "?" rules dialog and (in
+  a room) settings button. Moving between lobby and room uses
+  `history.pushState`, which Next.js syncs with `usePathname`, so no page
+  loads from the server. Chess adds a level: `/games/chess` picks a variant,
+  `/games/chess/classic` or `/games/chess/fischer-random` sets the clock and
+  makes a room, and `/games/chess/CODE` is the room.
+- **Shared room pieces.** `src/components/waiting-room.tsx` (code, invite
+  link, player slots, Start/Join), `game-bar.tsx`, `room-loader.tsx` (the
+  slot-machine loader; each game passes its own symbols) and `confetti.tsx`
+  are used by every game. Room codes come from `convex/lib/rooms.ts`.
+- **Fast entry.** The browser picks the room code (`newRoomCode`) and
+  switches the URL at once, so the room's query starts while `create` or
+  `join` runs. The server swaps in a fresh code if the suggested one is
+  taken. The loader covers the wait, which is mostly network distance to the
+  Convex deployment.
+- **Settings.** Only the creator can change them, only before the game
+  starts, and the server enforces them. Equation Guess has one, *Guesses must
+  be true equations* (`strictGuesses`, off by default). Chess has the time
+  control: 10, 5, 3 or custom minutes (1–180), plus +10, +5, none or custom
+  seconds a move (0–60). It's picked in the variant lobby and can be changed
+  in the room's settings until the game starts.
 - **Rules live behind "?"** so the game screen stays clean.
 
 ### Fair play
@@ -98,7 +113,7 @@ to a full or started room see a notice instead.
 All rules run in Convex mutations. The client checks equations too, but only
 to give instant feedback. A player's secret equation never leaves the server
 until the match is over, and the opponent's guesses only appear once they have
-been marked.
+been marked. Chess has no secrets, so visitors to a started game can watch.
 
 ### Match history
 
@@ -113,6 +128,9 @@ History is split into a generic layer every game shares and a table per game:
 - `eqGuessHistory`: Equation Guess's own table, with both secrets, who won,
   why, and how many attempts and rounds it took. One row per match, shared by
   both players' `gameHistory` rows.
+- `chessHistory`: the variant, who played which color, the winner and how it
+  ended, the start and final positions (FEN), every move in SAN, and the
+  clock.
 
 `recordResults` in `convex/history.ts` writes the generic rows.
 
@@ -142,15 +160,49 @@ detail on the page.
 The rules live in `convex/lib/eqGuess.ts`, shared by the server and the
 browser.
 
+## Chess
+
+- **Own engine.** `convex/lib/chess.ts` generates legal moves, SAN, FEN and
+  game endings, shared by the server (which checks every move) and the
+  browser (which shows legal targets). The permissively licensed libraries
+  don't support Fischer Random castling. Squares are numbers 0–63 with
+  a1 = 0. Castling rights are stored as rook files and written in Shredder
+  FEN (`HAha`), and a castling move goes from the king to its rook's square,
+  like UCI for Chess960, so one code path serves both variants. It's checked
+  against the standard perft counts.
+- **Fischer Random** picks one of the 960 back rows at random when the game
+  starts: bishops on opposite colors, the king between the rooks, Black
+  mirroring White. Castling lands king and rook on the classic squares.
+- **Colors** are drawn at random when the creator starts the game.
+- **Clocks are server-side.** The game stores each side's time and when the
+  current turn started. A move takes off the time used and adds the
+  increment. A scheduled `flag` function, tagged with the move number, ends
+  the game when time runs out. Running out is a draw when the opponent
+  couldn't ever checkmate. The browser counts down from when it first saw
+  each move, so a device clock that's a few seconds off doesn't matter.
+- **The game ends** by checkmate, resignation, time, stalemate, too little
+  material, the fifty-move rule, threefold repetition or an agreed draw.
+  Offering a draw when your opponent already has one open accepts it, and a
+  move clears an open offer.
+- **Board.** Tap a piece then a square, or drag. Moves show at once through an
+  optimistic update; pieces slide (`.anim-slide`) unless they were dragged.
+  Each player sees the board from their own side. Board colors are the
+  `--board-*` CSS variables, and the pieces are SVGs drawn for the site
+  (`src/components/chess/pieces.tsx`). Move, capture, check and castle each
+  have their own sound.
+
 ## Adding a game
 
 1. Add a cartridge to `src/lib/games.ts` (slug, name, description, Lucide
    icon, color).
-2. Build its pages under `src/app/games/<slug>/` and its components under
-   `src/components/<slug>/`.
+2. Build its page as an optional catch-all route under
+   `src/app/games/<slug>/` and its components under `src/components/<slug>/`.
+   Reuse `GameBar`, `WaitingRoom`, `RoomLoader` and `Confetti`.
 3. Put its backend in `convex/<game>.ts` and its live-match tables in
    `convex/schema.ts`.
 4. Give it a history table, add the table name to `games.historyTable` and
-   `gameHistory.detailId`, and call `recordResults` when a match ends.
+   `gameHistory.detailId`, call `recordResults` when a match ends, add a
+   case to `history.mine`, and show its detail in
+   `src/components/match-history.tsx`.
 5. Use the shared motion classes and `play()` sounds so it feels like the
    rest of the shelf, and check it at 375px wide.

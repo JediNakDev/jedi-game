@@ -4,11 +4,13 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
 import { play } from "@/lib/sound";
-import { newRoomCode } from "../../../convex/lib/eqGuess";
+import { newRoomCode } from "../../../convex/lib/rooms";
 import { api } from "../../../convex/_generated/api";
-import { EqGuessLobby, errorText } from "./lobby";
+import { errorText } from "@/lib/errors";
+import { EqGuessLobby } from "./lobby";
 import { EqGuessRoom } from "./room";
-import { RoomLoader } from "./room-loader";
+import { GameBar } from "@/components/game-bar";
+import { RoomLoader } from "@/components/room-loader";
 import { RulesButton } from "./rules";
 import { SettingsButton } from "./settings";
 
@@ -63,21 +65,10 @@ export function EqGuessApp() {
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex items-center gap-3 border-b pb-4">
-        <h1 className="min-w-0 text-3xl leading-none font-extrabold tracking-[-0.035em] sm:text-5xl">
-          <button
-            type="button"
-            onClick={() => go(null)}
-            className="rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
-          >
-            Equation Guess
-          </button>
-        </h1>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          {code && game && !pending ? <SettingsButton game={game} /> : null}
-          <RulesButton />
-        </div>
-      </div>
+      <GameBar title="Equation Guess" onHome={() => go(null)}>
+        {code && game && !pending ? <SettingsButton game={game} /> : null}
+        <RulesButton />
+      </GameBar>
 
       {pending ? (
         <RoomLoader label={pending} />

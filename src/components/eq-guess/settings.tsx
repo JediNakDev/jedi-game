@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Switch } from "@/components/ui/switch";
 import { play } from "@/lib/sound";
 import { api } from "../../../convex/_generated/api";
-import { errorText } from "./lobby";
+import { errorText } from "@/lib/errors";
 import type { Game } from "./room";
 
 /** The room's settings. Only the creator can change them, and only before the game starts. */

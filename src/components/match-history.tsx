@@ -6,10 +6,16 @@ import { usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EquationCells } from "@/components/eq-guess/equation-cells";
+import { MiniBoard } from "@/components/chess/board";
+import { END_TEXT } from "@/components/chess/room";
+import { clockText, variantByKey } from "@/components/chess/variants";
 import { api } from "../../convex/_generated/api";
 
 type Match = FunctionReturnType<typeof api.history.mine>["page"][number];
 type Result = Match["result"];
+type Detail = NonNullable<Match["detail"]>;
+type EqDetail = Extract<Detail, { kind: "eqGuessHistory" }>;
+type ChessDetail = Extract<Detail, { kind: "chessHistory" }>;
 
 const resultStyle: Record<Result, { word: string; color: string; ink: string }> = {
   win: { word: "Won", color: "var(--eq-green)", ink: "#fff" },
@@ -18,7 +24,7 @@ const resultStyle: Record<Result, { word: string; color: string; ink: string }> 
 };
 
 const delay = (ms: number) => ({ "--delay": `${ms}ms` }) as CSSProperties;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : word.endsWith("ch") ? "es" : "s"}`;
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 const steps: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -74,7 +80,7 @@ function Totals() {
 }
 
 /** One line on how an Equation Guess match ended, from the player's side. */
-function eqGuessStory(result: Result, d: NonNullable<Match["detail"]>) {
+function eqGuessStory(result: Result, d: EqDetail) {
   const story =
     d.endReason === "noShow"
       ? "Neither of you locked in an equation."
@@ -119,7 +125,7 @@ function MatchCard({ match, index }: { match: Match; index: number }) {
             {ago(match.playedAt)}
           </time>
         </div>
-        {d ? (
+        {d?.kind === "eqGuessHistory" ? (
           <>
             <p className="text-muted-foreground">{eqGuessStory(match.result, d)}</p>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -127,9 +133,34 @@ function MatchCard({ match, index }: { match: Match; index: number }) {
               <Secret label={`${d.opponentName}'s equation`} value={d.theirSecret} />
             </div>
           </>
+        ) : d?.kind === "chessHistory" ? (
+          <ChessSummary result={match.result} d={d} />
         ) : null}
       </div>
     </li>
+  );
+}
+
+/** One line on how a chess game ended, and the final position. */
+function ChessSummary({ result, d }: { result: Result; d: ChessDetail }) {
+  const side = d.color === "w" ? "White" : "Black";
+  const how = END_TEXT[d.endReason];
+  const story =
+    result === "draw"
+      ? `Drawn ${how}.`
+      : result === "win"
+        ? `You won ${how}.`
+        : `${d.opponentName} won ${how}.`;
+  return (
+    <div className="flex items-center gap-4">
+      <MiniBoard fen={d.finalFen} label="Final position" className="w-24 shrink-0 sm:w-28" />
+      <div className="flex flex-col gap-1">
+        <p className="text-muted-foreground">{story}</p>
+        <p className="text-sm text-muted-foreground">
+          {variantByKey(d.variant).name} · {clockText(d)} · You played {side} · {plural(Math.ceil(d.moves / 2), "move")}
+        </p>
+      </div>
+    </div>
   );
 }
 

@@ -1,16 +1,11 @@
 "use client";
 
 import { useState, type CSSProperties, type FormEvent } from "react";
-import { ConvexError } from "convex/values";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EquationCells } from "./equation-cells";
 import { ClueLegend } from "./rules";
-
-export function errorText(e: unknown) {
-  return e instanceof ConvexError ? String(e.data) : "Couldn't reach the server. Check your connection and try again.";
-}
 
 const delay = (ms: number) => ({ "--delay": `${ms}ms` }) as CSSProperties;
 

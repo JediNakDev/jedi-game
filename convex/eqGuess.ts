@@ -9,7 +9,8 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { checkGuess, checkSecret, isRoomCode, markGuess, newRoomCode } from "./lib/eqGuess";
+import { checkGuess, checkSecret, markGuess } from "./lib/eqGuess";
+import { isRoomCode, newRoomCode } from "./lib/rooms";
 import { recordResults } from "./history";
 import { displayName } from "./users";
 
