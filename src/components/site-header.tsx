@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Gamepad2, LogOut } from "lucide-react";
 import { useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { Button } from "@/components/ui/button";
@@ -12,22 +11,23 @@ export function SiteHeader() {
   const { signOut } = useAuthActions();
 
   return (
-    <header className="border-b">
-      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
-        <Link href="/" className="flex items-center gap-2 font-semibold">
-          <Gamepad2 className="size-5" />
-          Jedi Games
-        </Link>
-        {viewer && (
-          <div className="flex items-center gap-3 text-sm">
-            <span className="text-muted-foreground">{viewer.username}</span>
-            <Button variant="outline" size="sm" onClick={() => void signOut()}>
-              <LogOut />
-              Sign out
-            </Button>
-          </div>
-        )}
-      </div>
+    <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
+      <Link
+        href="/"
+        className="rounded-md text-lg font-extrabold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring"
+      >
+        Jedi Games
+      </Link>
+      {viewer ? (
+        <div className="flex items-center gap-2 text-sm">
+          <span className="hidden text-muted-foreground sm:inline">
+            Signed in as <span className="font-medium text-foreground">{viewer.username}</span>
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+            Sign out
+          </Button>
+        </div>
+      ) : null}
     </header>
   );
 }
