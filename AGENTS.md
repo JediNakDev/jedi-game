@@ -41,6 +41,8 @@ Convex project.
   and dark.
 - **Motion uses the shared classes** in `globals.css` (`anim-*`), which
   respect reduced motion. Don't add a motion library.
+- **Music lives in `src/lib/music.ts`** and shares the sound effects'
+  AudioContext. Keep it synthesized too.
 - **Sound goes through `play()`** in `src/lib/sound.ts`, which respects the
   mute toggle. Don't add audio files.
 - **Mobile first.** Check every screen at 375px wide.

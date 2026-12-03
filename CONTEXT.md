@@ -57,6 +57,13 @@ inspired by the final game of *The Devil's Plan* season 3.
   with the page, as browsers require. The speaker toggle in the header mutes
   them (`localStorage` key `sound`). A game plays sounds on state changes it
   sees from Convex, never for the state a page loads with.
+- **Background music is synthesized too** (`src/lib/music.ts`): a calm
+  88 BPM loop of four chords (Am9, Fmaj7, Cmaj7, G6) with a pad, bass,
+  arpeggio and hi-hat, queued by a lookahead scheduler. `MusicPlayer` in the
+  root layout keeps it playing across pages, starts it on the first click or
+  key press, and pauses it while the tab is hidden. It's on by default; the
+  note toggle in the header turns it off (`localStorage` key `music`),
+  separately from sound effects.
 
 ### Responsive
 

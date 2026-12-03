@@ -17,7 +17,7 @@ https://jedi-game.vercel.app.
 - Room settings, like requiring every guess to be a true equation
 - Realtime play with server-side rules and turn timers
 - Match history across every game, with win, draw and loss totals
-- Animations and synthesized sound effects (mutable, and still for reduced-motion users)
+- Animations, synthesized sound effects and background music, each with its own off switch (and still for reduced-motion users)
 - Light, dark and system themes; works on phones
 
 ## Tech stack

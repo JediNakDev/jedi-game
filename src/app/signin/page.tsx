@@ -11,6 +11,7 @@ import { useOauth, useSignInWithGoogle } from "@convex-dev/auth/methods/google/r
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MusicToggle } from "@/components/music";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { games } from "@/lib/games";
 import { api } from "../../../convex/_generated/api";
@@ -120,7 +121,8 @@ export default function SignInPage() {
       <div className="anim-rise">
         <div className="flex items-center justify-between">
           <p className="text-lg font-extrabold tracking-tight">Jedi Games</p>
-          <span className="md:hidden">
+          <span className="flex md:hidden">
+            <MusicToggle />
             <ThemeToggle />
           </span>
         </div>
@@ -147,7 +149,8 @@ export default function SignInPage() {
         </div>
       </div>
 
-      <div className="fixed top-4 right-4 hidden md:block">
+      <div className="fixed top-4 right-4 hidden gap-1 md:flex">
+        <MusicToggle />
         <ThemeToggle />
       </div>
 

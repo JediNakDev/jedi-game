@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque } from "next/font/google";
 import { ConvexClientProvider } from "@/components/convex-client-provider";
+import { MusicPlayer } from "@/components/music";
 import { SiteFooter } from "@/components/site-footer";
 import { themeInitScript } from "@/components/theme-toggle";
 import "./globals.css";
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <ConvexClientProvider>{children}</ConvexClientProvider>
         <SiteFooter />
+        <MusicPlayer />
       </body>
     </html>
   );

@@ -5,6 +5,7 @@ import { useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { History } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { MusicToggle } from "@/components/music";
 import { SoundToggle } from "@/components/sound-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { api } from "../../convex/_generated/api";
@@ -22,6 +23,7 @@ export function SiteHeader() {
         Jedi Games
       </Link>
       <div className="flex items-center gap-1 text-sm sm:gap-2">
+        <MusicToggle />
         <SoundToggle />
         <ThemeToggle />
         {viewer ? (

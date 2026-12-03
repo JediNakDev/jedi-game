@@ -21,7 +21,7 @@ const CHANGE_EVENT = "soundchange";
 
 let ctx: AudioContext | null = null;
 
-function audio() {
+export function audio() {
   if (typeof window === "undefined") return null;
   ctx ??= new AudioContext();
   if (ctx.state === "suspended") void ctx.resume();
