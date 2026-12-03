@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Settings2 } from "lucide-react";
 import { checkSecret, type Mark } from "../../../convex/lib/eqGuess";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { play, type Sound } from "@/lib/sound";
@@ -17,7 +16,7 @@ import { EquationCells } from "./equation-cells";
 import { EquationEntry } from "./equation-entry";
 import { errorText } from "./lobby";
 
-type Game = NonNullable<FunctionReturnType<typeof api.eqGuess.get>>;
+export type Game = NonNullable<FunctionReturnType<typeof api.eqGuess.get>>;
 type Row = Game["yourGuesses"][number];
 
 const rank: Record<Mark, number> = { r: 0, y: 1, g: 2 };
@@ -65,17 +64,21 @@ function useGameSounds(game: Game | null | undefined) {
   }, [game]);
 }
 
-export function EqGuessRoom() {
-  const { code } = useParams<{ code: string }>();
-  const game = useQuery(api.eqGuess.get, { code });
+type Nav = {
+  /** Back to the lobby. */
+  onLeave: () => void;
+  /** Makes a new room and moves into it. */
+  onCreateRoom: () => void;
+};
+
+export function EqGuessRoom({ game, onLeave, onCreateRoom }: { game: Game | null } & Nav) {
   useGameSounds(game);
 
-  if (game === undefined) return <div className="min-h-96" aria-busy="true" />;
   if (game === null) {
     return (
       <Notice title="No game with that code.">
         Check the code, or start a new game.
-        <BackLink />
+        <BackButton onLeave={onLeave} />
       </Notice>
     );
   }
@@ -105,14 +108,14 @@ export function EqGuessRoom() {
       ) : game.role === "visitor" ? (
         <Notice title="This game has already started.">
           Create your own room and send the code to a friend.
-          <BackLink />
+          <BackButton onLeave={onLeave} />
         </Notice>
       ) : game.phase === "setup" ? (
         <SetupView game={game} opponentName={opponentName} />
       ) : game.phase === "guessing" ? (
         <GuessingView game={game} opponentName={opponentName} />
       ) : (
-        <FinishedView game={game} opponentName={opponentName} />
+        <FinishedView game={game} opponentName={opponentName} onCreateRoom={onCreateRoom} />
       )}
       </div>
     </div>
@@ -128,12 +131,17 @@ function Notice({ title, children }: { title: string; children?: ReactNode }) {
   );
 }
 
-function BackLink() {
+function BackButton({ onLeave }: { onLeave: () => void }) {
   return (
-    <Link href="/games/eq-guess" className={buttonVariants({ variant: "outline", size: "lg" })}>
-      Back to Equation Guess
-    </Link>
+    <Button variant="outline" size="lg" onClick={onLeave}>
+      Back to the lobby
+    </Button>
   );
+}
+
+/** Which kind of guess this room accepts, for the waiting room and guess screen. */
+export function guessModeText(strict: boolean) {
+  return strict ? "Guesses must be true equations." : "Guesses can be any 9 characters.";
 }
 
 function PlayerSlot({ label, name, you }: { label: string; name: string | null; you: boolean }) {
@@ -212,6 +220,14 @@ function WaitingRoom({ game }: { game: Game }) {
         <PlayerSlot label="Room creator" name={game.host.name} you={game.host.isYou} />
         <PlayerSlot label="Opponent" name={game.guest?.name ?? null} you={game.guest?.isYou ?? false} />
       </ol>
+
+      <p className="-mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+        <Settings2 className="size-4 shrink-0" aria-hidden />
+        <span key={String(game.strictGuesses)} className="anim-rise">
+          {guessModeText(game.strictGuesses)}
+          {game.isHost ? " Change it in settings." : ""}
+        </span>
+      </p>
 
       <div className="flex flex-col items-start gap-3">
         {game.isHost ? (
@@ -322,6 +338,7 @@ function GuessingView({ game, opponentName }: { game: Game; opponentName: string
         <h2 id="your-guesses" className="text-2xl font-extrabold tracking-[-0.02em]">
           Crack {opponentName}&apos;s equation
         </h2>
+        {game.strictGuesses ? <p className="-mt-3 text-sm text-muted-foreground">{guessModeText(true)}</p> : null}
         <GuessRows rows={game.yourGuesses} empty="No guesses yet. Your clues will show up here." />
         {game.youGuessedThisRound ? (
           <p className="anim-rise rounded-xl bg-muted px-4 py-3 font-medium">
@@ -331,6 +348,7 @@ function GuessingView({ game, opponentName }: { game: Game; opponentName: string
           <EquationEntry
             key={game.round}
             submitLabel={`Send round ${game.round} guess`}
+            check={game.strictGuesses ? checkSecret : undefined}
             keyMarks={bestMarks(game.yourGuesses)}
             onSubmit={(guess) =>
               submitGuess({ code: game.code, guess }).then(
@@ -378,9 +396,15 @@ function SmallRows({ rows }: { rows: Row[] }) {
   );
 }
 
-function FinishedView({ game, opponentName }: { game: Game; opponentName: string }) {
-  const router = useRouter();
-  const create = useMutation(api.eqGuess.create);
+function FinishedView({
+  game,
+  opponentName,
+  onCreateRoom,
+}: {
+  game: Game;
+  opponentName: string;
+  onCreateRoom: () => void;
+}) {
   const result = game.result;
   const title = result?.outcome === "won" ? "You won." : result?.outcome === "lost" ? "You lost." : "No winner.";
 
@@ -425,7 +449,7 @@ function FinishedView({ game, opponentName }: { game: Game; opponentName: string
         </div>
       </div>
       <div className="flex flex-wrap gap-3">
-        <Button size="lg" className="h-11 text-base" onClick={() => create().then((code) => router.push(`/games/eq-guess/${code}`))}>
+        <Button size="lg" className="h-11 text-base" onClick={onCreateRoom}>
           Create a new room
         </Button>
         <Link href="/history" className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 text-base" })}>

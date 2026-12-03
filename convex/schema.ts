@@ -42,6 +42,7 @@ export default defineSchema({
     // Times the match was played; more than 1 means both players solved in the same round.
     attempts: v.number(),
     rounds: v.number(),
+    strictGuesses: v.optional(v.boolean()),
   }).index("by_match", ["matchId"]),
 
   // --- eq-guess live matches ------------------------------------------------
@@ -57,6 +58,8 @@ export default defineSchema({
       v.literal("guessing"),
       v.literal("finished"),
     ),
+    // Room setting: guesses must be true equations, like secrets. Off by default.
+    strictGuesses: v.optional(v.boolean()),
     // Bumped when both players solve in the same round and the match replays.
     attempt: v.number(),
     round: v.number(),

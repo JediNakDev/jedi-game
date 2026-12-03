@@ -14,6 +14,7 @@ https://jedi-game.vercel.app.
 
 - Sign in with Google, a username and password, or play as a guest
 - Rooms with a shareable code; the creator starts the game once both players are in
+- Room settings, like requiring every guess to be a true equation
 - Realtime play with server-side rules and turn timers
 - Match history across every game, with win, draw and loss totals
 - Animations and synthesized sound effects (mutable, and still for reduced-motion users)

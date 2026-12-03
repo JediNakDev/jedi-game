@@ -71,6 +71,21 @@ The room creator gets a 5-character code and an invite link. The opponent
 joins, both wait in the room, and only the creator can start the game. Visitors
 to a full or started room see a notice instead.
 
+- **One page per game.** The lobby (`/games/eq-guess`) and every room
+  (`/games/eq-guess/CODE`) are one optional catch-all route rendering
+  `EqGuessApp`, with the same title bar, "?" rules dialog and (in a room)
+  settings button. Moving between lobby and room uses `history.pushState`,
+  which Next.js syncs with `usePathname`, so no page loads from the server.
+- **Fast entry.** The browser picks the room code (`newRoomCode` in
+  `convex/lib/eqGuess.ts`) and switches the URL at once, so the room's query
+  starts while `create` or `join` runs. The server swaps in a fresh code if
+  the suggested one is taken. A slot-machine loader covers the wait, which is
+  mostly network distance to the Convex deployment.
+- **Settings.** Rooms have one setting, *Guesses must be true equations*
+  (`strictGuesses`, off by default). Only the creator can change it, only
+  before the game starts, and the server enforces it on every guess.
+- **Rules live behind "?"** so the game screen stays clean.
+
 ### Fair play
 
 All rules run in Convex mutations. The client checks equations too, but only
@@ -109,7 +124,8 @@ detail on the page.
   puts two symbols together, has no leading zeros, and is true. `^` is
   worked out first (right to left), then `×` and `÷`, then `+` and `−`, with
   exact fractions.
-- A guess only needs the right length and characters.
+- A guess only needs the right length and characters, unless the room
+  requires guesses to be true equations.
 - Clues work like Wordle: greens first, then yellows from the characters
   left over.
 - Each phase lasts 5 minutes. Missing the setup deadline loses (or ends with

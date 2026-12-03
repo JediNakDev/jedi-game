@@ -9,7 +9,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { checkGuess, checkSecret, markGuess } from "./lib/eqGuess";
+import { checkGuess, checkSecret, isRoomCode, markGuess, newRoomCode } from "./lib/eqGuess";
 import { recordResults } from "./history";
 import { displayName } from "./users";
 
@@ -18,7 +18,6 @@ const eqGuessCatalog = { slug: "eq-guess", name: "Equation Guess", historyTable:
 /** Time to write a secret equation, and to make each guess. */
 export const PHASE_MS = 5 * 60 * 1000;
 
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 async function requireUser(ctx: QueryCtx) {
   const userId = await getAuthUserId(ctx);
@@ -79,6 +78,7 @@ async function finish(
     guestSecret: secretOf(guestId),
     attempts: game.attempt + 1,
     rounds: game.round,
+    strictGuesses: game.strictGuesses ?? false,
   });
   await recordResults(ctx, eqGuessCatalog, detailId, [game.hostId, guestId], winnerId);
 }
@@ -111,23 +111,23 @@ async function resolveRound(ctx: MutationCtx, game: Doc<"eqGames">) {
   return startPhase(ctx, game, { phase: "guessing", attempt: game.attempt, round: game.round + 1 });
 }
 
+/**
+ * Makes a room. The browser can suggest the code so it can open the room
+ * while this runs; if that code is bad or taken, a fresh one is used and
+ * returned instead.
+ */
 export const create = mutation({
-  args: {},
+  args: { code: v.optional(v.string()) },
   returns: v.string(),
-  handler: async (ctx) => {
+  handler: async (ctx, args) => {
     const hostId = await requireUser(ctx);
-    let code: string;
-    do {
-      code = Array.from(
-        { length: 5 },
-        () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)],
-      ).join("");
-    } while (
-      await ctx.db
+    const taken = async (c: string) =>
+      (await ctx.db
         .query("eqGames")
-        .withIndex("by_code", (q) => q.eq("code", code))
-        .first()
-    );
+        .withIndex("by_code", (q) => q.eq("code", c))
+        .first()) !== null;
+    let code = args.code ?? newRoomCode();
+    while (!isRoomCode(code) || (await taken(code))) code = newRoomCode();
     await ctx.db.insert("eqGames", { code, hostId, phase: "waiting", attempt: 0, round: 0 });
     return code;
   },
@@ -144,6 +144,20 @@ export const join = mutation({
       throw new ConvexError("This room already has two players.");
     }
     await ctx.db.patch(game._id, { guestId: userId });
+    return null;
+  },
+});
+
+/** The room's creator changes the room's settings before the game starts. */
+export const updateSettings = mutation({
+  args: { code: v.string(), strictGuesses: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { code, strictGuesses }) => {
+    const userId = await requireUser(ctx);
+    const game = await gameByCode(ctx, code);
+    if (game.hostId !== userId) throw new ConvexError("Only the player who made the room can change settings.");
+    if (game.phase !== "waiting") throw new ConvexError("Settings are locked once the game starts.");
+    await ctx.db.patch(game._id, { strictGuesses });
     return null;
   },
 });
@@ -198,7 +212,7 @@ export const submitGuess = mutation({
     if (game.phase !== "guessing" || opponentOf(game, userId) === undefined) {
       throw new ConvexError("You can't guess right now.");
     }
-    const check = checkGuess(guess);
+    const check = game.strictGuesses ? checkSecret(guess) : checkGuess(guess);
     if (!check.ok) throw new ConvexError(check.reason);
 
     const thisRound = await ctx.db
@@ -263,6 +277,7 @@ export const get = query({
       round: v.number(),
       role: v.union(v.literal("player"), v.literal("visitor")),
       isHost: v.boolean(),
+      strictGuesses: v.boolean(),
       host: vPlayer,
       guest: v.union(vPlayer, v.null()),
       yourSecret: v.union(v.string(), v.null()),
@@ -344,6 +359,7 @@ export const get = query({
       round: game.round,
       role: isPlayer ? ("player" as const) : ("visitor" as const),
       isHost: game.hostId === userId,
+      strictGuesses: game.strictGuesses ?? false,
       host: await player(game.hostId),
       guest: game.guestId ? await player(game.guestId) : null,
       yourSecret: secrets.find((s) => s.userId === userId)?.equation ?? null,
