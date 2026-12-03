@@ -43,7 +43,10 @@ export default function SignInPage() {
   const pending = signingIn || signingUp;
 
   useEffect(() => {
-    if (isAuthenticated) router.replace("/");
+    if (!isAuthenticated) return;
+    // Only follow same-site paths, never "//evil.example".
+    const next = new URLSearchParams(window.location.search).get("next");
+    router.replace(next?.startsWith("/") && !next.startsWith("//") ? next : "/");
   }, [isAuthenticated, router]);
 
   async function onSubmit(e: FormEvent) {
@@ -72,7 +75,7 @@ export default function SignInPage() {
         </h1>
         <p className="mt-4 max-w-prose text-lg text-muted-foreground">
           {isSignIn
-            ? "Sign in to get to the game shelf."
+            ? "Sign in to get to your games."
             : "All you need is a username and a password."}
         </p>
         <div aria-hidden className="mt-10 hidden items-end gap-3 md:flex">

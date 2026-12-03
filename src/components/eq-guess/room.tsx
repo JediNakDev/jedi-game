@@ -1,0 +1,324 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { Check, Copy } from "lucide-react";
+import { checkSecret, type Mark } from "../../../convex/lib/eqGuess";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { api } from "../../../convex/_generated/api";
+import { Countdown } from "./countdown";
+import { EquationCells } from "./equation-cells";
+import { EquationEntry } from "./equation-entry";
+import { errorText } from "./lobby";
+
+type Game = NonNullable<FunctionReturnType<typeof api.eqGuess.get>>;
+type Row = Game["yourGuesses"][number];
+
+const rank: Record<Mark, number> = { r: 0, y: 1, g: 2 };
+
+/** The strongest clue each character has earned across the player's guesses. */
+function bestMarks(rows: Row[]) {
+  const best = new Map<string, Mark>();
+  for (const row of rows) {
+    if (!row.marks) continue;
+    [...row.guess].forEach((char, i) => {
+      const mark = row.marks![i] as Mark;
+      const seen = best.get(char);
+      if (!seen || rank[mark] > rank[seen]) best.set(char, mark);
+    });
+  }
+  return best;
+}
+
+export function EqGuessRoom() {
+  const { code } = useParams<{ code: string }>();
+  const game = useQuery(api.eqGuess.get, { code });
+
+  if (game === undefined) return <div className="min-h-96" aria-busy="true" />;
+  if (game === null) {
+    return (
+      <Notice title="No game with that code.">
+        Check the code, or start a new game.
+        <BackLink />
+      </Notice>
+    );
+  }
+
+  const opponent = game.host.isYou ? game.guest : game.host;
+  const opponentName = opponent?.name ?? "your opponent";
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-lg">
+          <span className="font-bold">{game.host.name}</span>
+          <span className="text-muted-foreground"> vs </span>
+          <span className="font-bold">{game.guest?.name ?? "…"}</span>
+        </p>
+        <div className="flex items-center gap-3">
+          {game.phase === "guessing" ? <span className="text-sm font-semibold">Round {game.round}</span> : null}
+          {game.phaseEndsAt !== null ? <Countdown endsAt={game.phaseEndsAt} /> : null}
+        </div>
+      </div>
+
+      {game.role === "visitor" ? (
+        <VisitorView game={game} />
+      ) : game.phase === "waiting" ? (
+        <InviteView code={game.code} />
+      ) : game.phase === "setup" ? (
+        <SetupView game={game} opponentName={opponentName} />
+      ) : game.phase === "guessing" ? (
+        <GuessingView game={game} opponentName={opponentName} />
+      ) : (
+        <FinishedView game={game} opponentName={opponentName} />
+      )}
+    </div>
+  );
+}
+
+function Notice({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="flex max-w-prose flex-col items-start gap-3">
+      <h2 className="text-3xl font-extrabold tracking-[-0.03em]">{title}</h2>
+      <div className="flex flex-col items-start gap-5 text-lg text-muted-foreground">{children}</div>
+    </div>
+  );
+}
+
+function BackLink() {
+  return (
+    <Link href="/games/eq-guess" className={buttonVariants({ variant: "outline", size: "lg" })}>
+      Back to eq-guess
+    </Link>
+  );
+}
+
+function VisitorView({ game }: { game: Game }) {
+  const join = useMutation(api.eqGuess.join);
+  const [error, setError] = useState<string | null>(null);
+
+  if (game.phase !== "waiting") {
+    return (
+      <Notice title="This game already has two players.">
+        Start your own game and send the link to a friend.
+        <BackLink />
+      </Notice>
+    );
+  }
+  return (
+    <Notice title={`${game.host.name} is looking for an opponent.`}>
+      Join to play. You&apos;ll both have 5 minutes to write a secret equation.
+      <Button
+        size="lg"
+        className="h-11 text-base"
+        onClick={() => join({ code: game.code }).catch((e) => setError(errorText(e)))}
+      >
+        Join game
+      </Button>
+      {error ? <p role="alert" className="text-sm font-medium text-destructive">{error}</p> : null}
+    </Notice>
+  );
+}
+
+function InviteView({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  const link = typeof window === "undefined" ? "" : window.location.href;
+
+  return (
+    <Notice title="Waiting for an opponent.">
+      Send them this link, or the code. The game starts as soon as they join.
+      <div className="flex w-full max-w-md flex-col gap-3">
+        <p className="text-5xl font-extrabold tracking-[0.15em] text-foreground">{code}</p>
+        <Button
+          variant="outline"
+          size="lg"
+          className="h-11 self-start text-base"
+          onClick={() => {
+            navigator.clipboard.writeText(link).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            );
+          }}
+        >
+          {copied ? <Check /> : <Copy />}
+          {copied ? "Link copied" : "Copy invite link"}
+        </Button>
+      </div>
+    </Notice>
+  );
+}
+
+function SetupView({ game, opponentName }: { game: Game; opponentName: string }) {
+  const submitSecret = useMutation(api.eqGuess.submitSecret);
+
+  return (
+    <div className="flex flex-col gap-6">
+      {game.attempt > 0 ? (
+        <p className="max-w-prose rounded-xl bg-muted px-4 py-3 font-medium">
+          You both cracked it in the same round. Write new equations to play again.
+        </p>
+      ) : null}
+      {game.yourSecret === null ? (
+        <>
+          <div>
+            <h2 className="text-3xl font-extrabold tracking-[-0.03em]">Write your secret equation.</h2>
+            <p className="mt-2 max-w-prose text-muted-foreground">
+              It must be true and fill all 9 cells, with one =. ^ is worked out first, then × and ÷, then + and −.
+              {game.opponentLockedIn ? ` ${opponentName} has locked in theirs.` : ""}
+            </p>
+          </div>
+          <EquationEntry
+            submitLabel="Lock in equation"
+            check={checkSecret}
+            onSubmit={(equation) =>
+              submitSecret({ code: game.code, equation }).then(
+                () => null,
+                (e) => errorText(e),
+              )
+            }
+          />
+        </>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <h2 className="text-3xl font-extrabold tracking-[-0.03em]">Locked in.</h2>
+          <EquationCells value={game.yourSecret} label="Your secret equation" />
+          <p className="text-muted-foreground">Waiting for {opponentName} to lock in theirs.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GuessRows({ rows, empty }: { rows: Row[]; empty: string }) {
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
+  return (
+    <ol className="flex flex-col gap-1.5">
+      {rows.map((row) => (
+        <li key={row.round} className="flex items-center gap-3">
+          <span className="w-6 shrink-0 text-right text-sm text-muted-foreground tabular-nums">{row.round}</span>
+          <div className="flex-1">
+            <EquationCells value={row.guess} marks={row.marks} label={`Round ${row.round} guess`} />
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function GuessingView({ game, opponentName }: { game: Game; opponentName: string }) {
+  const submitGuess = useMutation(api.eqGuess.submitGuess);
+
+  return (
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+      <section aria-labelledby="your-guesses" className="flex flex-col gap-5">
+        <h2 id="your-guesses" className="text-2xl font-extrabold tracking-[-0.02em]">
+          Crack {opponentName}&apos;s equation
+        </h2>
+        <GuessRows rows={game.yourGuesses} empty="No guesses yet. Your clues will show up here." />
+        {game.youGuessedThisRound ? (
+          <p className="rounded-xl bg-muted px-4 py-3 font-medium">
+            Guess sent. Clues appear when {opponentName} guesses or the time runs out.
+          </p>
+        ) : (
+          <EquationEntry
+            key={game.round}
+            submitLabel={`Send round ${game.round} guess`}
+            keyMarks={bestMarks(game.yourGuesses)}
+            onSubmit={(guess) =>
+              submitGuess({ code: game.code, guess }).then(
+                () => null,
+                (e) => errorText(e),
+              )
+            }
+          />
+        )}
+      </section>
+
+      <section aria-labelledby="their-guesses" className="flex flex-col gap-5 lg:border-l lg:pl-10">
+        <div className="flex flex-col gap-2">
+          <h2 className="text-lg font-bold">Your equation</h2>
+          <EquationCells value={game.yourSecret ?? ""} size="sm" label="Your secret equation" />
+        </div>
+        <div className="flex flex-col gap-2">
+          <h2 id="their-guesses" className="text-lg font-bold">
+            {opponentName}&apos;s guesses
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {game.opponentGuessedThisRound
+              ? `${opponentName} has guessed this round.`
+              : `${opponentName} is still thinking.`}
+          </p>
+          <SmallRows rows={game.opponentGuesses} />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function SmallRows({ rows }: { rows: Row[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <ol className="flex flex-col gap-1">
+      {rows.map((row) => (
+        <li key={row.round}>
+          <EquationCells value={row.guess} marks={row.marks} size="sm" label={`Their round ${row.round} guess`} />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function FinishedView({ game, opponentName }: { game: Game; opponentName: string }) {
+  const router = useRouter();
+  const create = useMutation(api.eqGuess.create);
+  const result = game.result;
+  const title = result?.outcome === "won" ? "You won." : result?.outcome === "lost" ? "You lost." : "No winner.";
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div>
+        <h2
+          className={cn(
+            "text-5xl font-extrabold tracking-[-0.035em] sm:text-6xl",
+            result?.outcome === "won" && "text-(--eq-green)",
+          )}
+        >
+          {title}
+        </h2>
+        {result ? <p className="mt-3 max-w-prose text-lg text-muted-foreground">{result.reason}</p> : null}
+      </div>
+      <div className="grid gap-8 sm:grid-cols-2">
+        <div className="flex flex-col gap-2">
+          <h3 className="font-bold">{opponentName}&apos;s equation</h3>
+          {game.opponentSecret ? (
+            <EquationCells value={game.opponentSecret} size="sm" />
+          ) : (
+            <p className="text-sm text-muted-foreground">They never locked one in.</p>
+          )}
+          <SmallRows rows={game.yourGuesses} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <h3 className="font-bold">Your equation</h3>
+          {game.yourSecret ? (
+            <EquationCells value={game.yourSecret} size="sm" />
+          ) : (
+            <p className="text-sm text-muted-foreground">You never locked one in.</p>
+          )}
+          <SmallRows rows={game.opponentGuesses} />
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Button size="lg" className="h-11 text-base" onClick={() => create().then((code) => router.push(`/games/eq-guess/${code}`))}>
+          Start a new game
+        </Button>
+        <Link href="/" className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 text-base" })}>
+          Back to all games
+        </Link>
+      </div>
+    </div>
+  );
+}

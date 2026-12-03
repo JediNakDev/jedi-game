@@ -76,6 +76,9 @@
   --border: #d3d5e6;
   --input: #c9cbe0;
   --ring: #3e63dd;
+  --eq-green: #1f8a4c;
+  --eq-yellow: #e5ad00;
+  --eq-red: #d23f46;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
