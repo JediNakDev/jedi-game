@@ -10,6 +10,7 @@
 
 import type * as auth from "../auth.js";
 import type * as eqGuess from "../eqGuess.js";
+import type * as history from "../history.js";
 import type * as lib_eqGuess from "../lib/eqGuess.js";
 import type * as users from "../users.js";
 
@@ -22,6 +23,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   eqGuess: typeof eqGuess;
+  history: typeof history;
   "lib/eqGuess": typeof lib_eqGuess;
   users: typeof users;
 }>;

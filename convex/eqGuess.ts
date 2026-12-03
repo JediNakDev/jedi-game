@@ -10,7 +10,10 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { checkGuess, checkSecret, markGuess } from "./lib/eqGuess";
+import { recordResults } from "./history";
 import { displayName } from "./users";
+
+const eqGuessCatalog = { slug: "eq-guess", name: "eq-guess", historyTable: "eqGuessHistory" } as const;
 
 /** Time to write a secret equation, and to make each guess. */
 export const PHASE_MS = 5 * 60 * 1000;
@@ -59,6 +62,25 @@ async function finish(
   endReason: NonNullable<Doc<"eqGames">["endReason"]>,
 ) {
   await ctx.db.patch(game._id, { phase: "finished", phaseEndsAt: undefined, winnerId, endReason });
+
+  const guestId = game.guestId!;
+  const secrets = await ctx.db
+    .query("eqSecrets")
+    .withIndex("by_game_attempt", (q) => q.eq("gameId", game._id).eq("attempt", game.attempt))
+    .collect();
+  const secretOf = (id: Id<"users">) => secrets.find((s) => s.userId === id)?.equation;
+  const detailId = await ctx.db.insert("eqGuessHistory", {
+    matchId: game._id,
+    hostId: game.hostId,
+    guestId,
+    winnerId,
+    endReason,
+    hostSecret: secretOf(game.hostId),
+    guestSecret: secretOf(guestId),
+    attempts: game.attempt + 1,
+    rounds: game.round,
+  });
+  await recordResults(ctx, eqGuessCatalog, detailId, [game.hostId, guestId], winnerId);
 }
 
 /** Marks this round's guesses and decides whether the match is over. */
