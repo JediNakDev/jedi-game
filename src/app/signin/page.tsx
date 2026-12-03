@@ -103,8 +103,8 @@ export default function SignInPage() {
     let started = false;
     for (let attempt = 0; attempt < 3 && !started; attempt++) {
       const result = await signUp({ username: `guest-${randomText(5)}`, password: randomText(24) });
-      started = result.status === "complete";
-      if (!started && result.userError.error !== "USERNAME_TAKEN") break;
+      if (result.status === "complete") started = true;
+      else if (result.userError.error !== "USERNAME_TAKEN") break;
     }
     // Next keeps this page's state for the next visit, so always clear the busy flag.
     setRedirecting(false);
