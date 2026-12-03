@@ -1,20 +1,43 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useConvexAuth } from "convex/react";
 import {
   useSignInWithUsernamePassword,
   useSignUpWithUsernamePassword,
 } from "@convex-dev/auth/methods/username-password/react";
+import { useOauth, useSignInWithGoogle } from "@convex-dev/auth/methods/google/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { games } from "@/lib/games";
+import { EquationCells } from "@/components/eq-guess/equation-cells";
 import { api } from "../../../convex/_generated/api";
 
-const shelfPreview = games.slice(0, 5);
+const googleErrors: Record<string, string> = {
+  ACCESS_DENIED: "Google sign-in was cancelled. Try again, or use another way in.",
+  EXPIRED: "That Google sign-in took too long. Try again.",
+  INVALID_FLOW: "That Google sign-in didn't go through. Try again.",
+};
+
+/** Random characters from an unambiguous alphabet. */
+function randomText(length: number) {
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+}
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className="size-5">
+      <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7Z" />
+      <path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1 .7-2.4 1.1-4 1.1-3.1 0-5.7-2.1-6.6-4.9h-4v3.1A12 12 0 0 0 12 24Z" />
+      <path fill="#FBBC05" d="M5.4 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8l4-3.1Z" />
+      <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8Z" />
+    </svg>
+  );
+}
 
 const errorMessages: Record<string, string> = {
   INVALID_CREDENTIALS: "That username and password don't match. Check both and try again.",
@@ -40,7 +63,11 @@ export default function SignInPage() {
   const { signUp, pending: signingUp } = useSignUpWithUsernamePassword(api.auth);
   const { isAuthenticated } = useConvexAuth();
   const router = useRouter();
-  const pending = signingIn || signingUp;
+  const { signIn: signInWithGoogle } = useSignInWithGoogle(api.auth);
+  const { flowError } = useOauth();
+  const [redirecting, setRedirecting] = useState(false);
+  const pending = signingIn || signingUp || redirecting;
+  const googleError = flowError ? (googleErrors[flowError.error] ?? "Google sign-in didn't work. Try again.") : null;
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -57,6 +84,31 @@ export default function SignInPage() {
     if (result.status !== "complete") {
       setError(errorMessages[result.userError.error] ?? "Couldn't reach the server. Check your connection and try again.");
     }
+  }
+
+  async function continueWithGoogle() {
+    setError(null);
+    setRedirecting(true);
+    // Come back to this page, which then forwards to ?next.
+    const result = await signInWithGoogle({ redirectTo: window.location.href });
+    if (result.status === "error") {
+      setRedirecting(false);
+      setError("Couldn't start Google sign-in. Check your connection and try again.");
+    }
+  }
+
+  async function playAsGuest() {
+    setError(null);
+    setRedirecting(true);
+    let started = false;
+    for (let attempt = 0; attempt < 3 && !started; attempt++) {
+      const result = await signUp({ username: `guest-${randomText(5)}`, password: randomText(24) });
+      started = result.status === "complete";
+      if (!started && result.userError.error !== "USERNAME_TAKEN") break;
+    }
+    // Next keeps this page's state for the next visit, so always clear the busy flag.
+    setRedirecting(false);
+    if (!started) setError("Couldn't start a guest session. Check your connection and try again.");
   }
 
   const isSignIn = mode === "signIn";
@@ -76,20 +128,10 @@ export default function SignInPage() {
         <p className="mt-4 max-w-prose text-lg text-muted-foreground">
           {isSignIn
             ? "Sign in to get to your games."
-            : "All you need is a username and a password."}
+            : "Pick a username and a password, or skip this and use Google or play as a guest."}
         </p>
-        <div aria-hidden className="mt-10 hidden items-end gap-3 md:flex">
-          {shelfPreview.map((game, i) => (
-            <span
-              key={game.slug}
-              className="cart w-20 pt-6"
-              style={{ "--cart": game.color, rotate: `${(i - 2) * 3}deg` } as CSSProperties}
-            >
-              <span className="grid h-12 place-items-center rounded-md bg-card">
-                <game.icon className="size-5" style={{ color: game.color }} strokeWidth={2.5} />
-              </span>
-            </span>
-          ))}
+        <div aria-hidden className="mt-10 hidden md:block">
+          <EquationCells value="10*4-2=38" marks="ggggggggg" />
         </div>
       </div>
 
@@ -98,6 +140,37 @@ export default function SignInPage() {
       </div>
 
       <form onSubmit={onSubmit} className="flex flex-col gap-5 rounded-2xl bg-card p-6 shadow-[inset_0_0_0_1px_var(--border)] sm:p-8">
+        <div className="flex flex-col gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            disabled={pending}
+            onClick={() => void continueWithGoogle()}
+            className="h-11 text-base"
+          >
+            <GoogleMark />
+            Continue with Google
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            disabled={pending}
+            onClick={() => void playAsGuest()}
+            className="h-11 text-base"
+          >
+            Play as guest
+          </Button>
+          <p className="text-sm text-muted-foreground">
+            Guest progress is lost when you sign out.
+          </p>
+        </div>
+        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+          <span className="h-px flex-1 bg-border" />
+          or use a username
+          <span className="h-px flex-1 bg-border" />
+        </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="username">Username</Label>
           <Input
@@ -129,9 +202,9 @@ export default function SignInPage() {
             <p className="text-sm text-muted-foreground">At least 8 characters.</p>
           )}
         </div>
-        {error ? (
+        {(error ?? googleError) ? (
           <p role="alert" className="text-sm font-medium text-destructive">
-            {error}
+            {error ?? googleError}
           </p>
         ) : null}
         <Button type="submit" size="lg" disabled={pending} className="h-11 text-base">

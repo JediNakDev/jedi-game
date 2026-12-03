@@ -1,6 +1,6 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalMutation,
@@ -10,6 +10,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { checkGuess, checkSecret, markGuess } from "./lib/eqGuess";
+import { displayName } from "./users";
 
 /** Time to write a secret equation, and to make each guess. */
 export const PHASE_MS = 5 * 60 * 1000;
@@ -251,8 +252,7 @@ export const get = query({
 
     const isPlayer = game.hostId === userId || game.guestId === userId;
     const opponentId = isPlayer ? opponentOf(game, userId) : undefined;
-    const name = async (id: Id<"users">) =>
-      (await ctx.runQuery(components.authUsername.public.getUsername, { userId: id })) ?? "Player";
+    const name = (id: Id<"users">) => displayName(ctx, id);
     const player = async (id: Id<"users">) => ({ name: await name(id), isYou: id === userId });
 
     const [secrets, guesses] = await Promise.all([

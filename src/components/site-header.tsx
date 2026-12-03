@@ -24,7 +24,8 @@ export function SiteHeader() {
         {viewer ? (
           <>
             <span className="hidden text-muted-foreground sm:inline">
-              Signed in as <span className="font-medium text-foreground">{viewer.username}</span>
+              {viewer.isGuest ? "Playing as " : "Signed in as "}
+            <span className="font-medium text-foreground">{viewer.name}</span>
             </span>
             <Button variant="ghost" size="sm" onClick={() => void signOut()}>
               Sign out

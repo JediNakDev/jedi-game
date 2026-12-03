@@ -2,7 +2,10 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export default defineSchema({
-  users: defineTable({}),
+  users: defineTable({
+    // Display name from Google. Password and guest users go by their username.
+    name: v.optional(v.string()),
+  }),
 
   // One eq-guess match between two players.
   eqGames: defineTable({
