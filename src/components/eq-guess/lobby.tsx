@@ -49,19 +49,19 @@ export function EqGuessLobby() {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="flex flex-col gap-3 rounded-2xl bg-card p-6 shadow-[inset_0_0_0_1px_var(--border)]">
-        <h2 className="text-xl font-bold tracking-tight">Start a game</h2>
-        <p className="text-muted-foreground">You&apos;ll get a code and a link to send to your opponent.</p>
+        <h2 className="text-xl font-bold tracking-tight">Create a room</h2>
+        <p className="text-muted-foreground">You&apos;ll get a code to send to your opponent. Start the game once they join.</p>
         <Button size="lg" className="mt-auto h-11 text-base" disabled={pending} onClick={() => void startGame()}>
-          Start a game
+          Create room
         </Button>
       </div>
       <form
         onSubmit={joinGame}
         className="flex flex-col gap-3 rounded-2xl bg-card p-6 shadow-[inset_0_0_0_1px_var(--border)]"
       >
-        <h2 className="text-xl font-bold tracking-tight">Join a game</h2>
+        <h2 className="text-xl font-bold tracking-tight">Join a room</h2>
         <Label htmlFor="code" className="text-base font-normal text-muted-foreground">
-          Enter the 5-character code your opponent sent you.
+          Enter the 5-character code from the room creator.
         </Label>
         <div className="mt-auto flex gap-2">
           <Input

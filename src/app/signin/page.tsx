@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { useConvexAuth } from "convex/react";
 import {
   useSignInWithUsernamePassword,
@@ -12,8 +12,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { EquationCells } from "@/components/eq-guess/equation-cells";
+import { games } from "@/lib/games";
 import { api } from "../../../convex/_generated/api";
+
+const shelfPreview = games.slice(0, 5);
 
 const googleErrors: Record<string, string> = {
   ACCESS_DENIED: "Google sign-in was cancelled. Try again, or use another way in.",
@@ -128,10 +130,20 @@ export default function SignInPage() {
         <p className="mt-4 max-w-prose text-lg text-muted-foreground">
           {isSignIn
             ? "Sign in to get to your games."
-            : "Pick a username and a password, or skip this and use Google or play as a guest."}
+            : "All you need is a username and a password."}
         </p>
-        <div aria-hidden className="mt-10 hidden md:block">
-          <EquationCells value="10*4-2=38" marks="ggggggggg" />
+        <div aria-hidden className="mt-10 hidden items-end gap-3 md:flex">
+          {shelfPreview.map((game, i) => (
+            <span
+              key={game.slug}
+              className="cart w-20 pt-6"
+              style={{ "--cart": game.color, rotate: `${(i - 2) * 3}deg` } as CSSProperties}
+            >
+              <span className="grid h-12 place-items-center rounded-md bg-card">
+                <game.icon className="size-5" style={{ color: game.color }} strokeWidth={2.5} />
+              </span>
+            </span>
+          ))}
         </div>
       </div>
 
@@ -152,19 +164,6 @@ export default function SignInPage() {
             <GoogleMark />
             Continue with Google
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="lg"
-            disabled={pending}
-            onClick={() => void playAsGuest()}
-            className="h-11 text-base"
-          >
-            Play as guest
-          </Button>
-          <p className="text-sm text-muted-foreground">
-            Guest progress is lost when you sign out.
-          </p>
         </div>
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <span className="h-px flex-1 bg-border" />
@@ -223,6 +222,16 @@ export default function SignInPage() {
             {isSignIn ? "Create an account" : "Sign in"}
           </button>
         </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          disabled={pending}
+          onClick={() => void playAsGuest()}
+          className="h-11 text-base"
+        >
+          Play as guest
+        </Button>
       </form>
     </main>
   );

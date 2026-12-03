@@ -53,22 +53,27 @@ export function EqGuessRoom() {
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-lg">
-          <span className="font-bold">{game.host.name}</span>
-          <span className="text-muted-foreground"> vs </span>
-          <span className="font-bold">{game.guest?.name ?? "…"}</span>
-        </p>
-        <div className="flex items-center gap-3">
-          {game.phase === "guessing" ? <span className="text-sm font-semibold">Round {game.round}</span> : null}
-          {game.phaseEndsAt !== null ? <Countdown endsAt={game.phaseEndsAt} /> : null}
+      {game.phase === "waiting" ? null : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-lg">
+            <span className="font-bold">{game.host.name}</span>
+            <span className="text-muted-foreground"> vs </span>
+            <span className="font-bold">{game.guest?.name}</span>
+          </p>
+          <div className="flex items-center gap-3">
+            {game.phase === "guessing" ? <span className="text-sm font-semibold">Round {game.round}</span> : null}
+            {game.phaseEndsAt !== null ? <Countdown endsAt={game.phaseEndsAt} /> : null}
+          </div>
         </div>
-      </div>
+      )}
 
-      {game.role === "visitor" ? (
-        <VisitorView game={game} />
-      ) : game.phase === "waiting" ? (
-        <InviteView code={game.code} />
+      {game.phase === "waiting" ? (
+        <WaitingRoom game={game} />
+      ) : game.role === "visitor" ? (
+        <Notice title="This game has already started.">
+          Create your own room and send the code to a friend.
+          <BackLink />
+        </Notice>
       ) : game.phase === "setup" ? (
         <SetupView game={game} opponentName={opponentName} />
       ) : game.phase === "guessing" ? (
@@ -97,58 +102,107 @@ function BackLink() {
   );
 }
 
-function VisitorView({ game }: { game: Game }) {
-  const join = useMutation(api.eqGuess.join);
-  const [error, setError] = useState<string | null>(null);
-
-  if (game.phase !== "waiting") {
-    return (
-      <Notice title="This game already has two players.">
-        Start your own game and send the link to a friend.
-        <BackLink />
-      </Notice>
-    );
-  }
+function PlayerSlot({ label, name, you }: { label: string; name: string | null; you: boolean }) {
   return (
-    <Notice title={`${game.host.name} is looking for an opponent.`}>
-      Join to play. You&apos;ll both have 5 minutes to write a secret equation.
-      <Button
-        size="lg"
-        className="h-11 text-base"
-        onClick={() => join({ code: game.code }).catch((e) => setError(errorText(e)))}
-      >
-        Join game
-      </Button>
-      {error ? <p role="alert" className="text-sm font-medium text-destructive">{error}</p> : null}
-    </Notice>
+    <li
+      className={cn(
+        "flex min-h-24 flex-col justify-center gap-1 rounded-2xl px-5 py-4",
+        name ? "bg-card shadow-[inset_0_0_0_1px_var(--border)]" : "border-2 border-dashed border-border",
+      )}
+    >
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className={cn("text-xl font-bold", !name && "text-muted-foreground")}>
+        {name ? `${name}${you ? " (you)" : ""}` : "Waiting for someone to join…"}
+      </span>
+    </li>
   );
 }
 
-function InviteView({ code }: { code: string }) {
+function WaitingRoom({ game }: { game: Game }) {
+  const join = useMutation(api.eqGuess.join);
+  const start = useMutation(api.eqGuess.start);
   const [copied, setCopied] = useState(false);
-  const link = typeof window === "undefined" ? "" : window.location.href;
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const full = game.guest !== null;
+
+  const run = (action: () => Promise<unknown>) => {
+    setPending(true);
+    setError(null);
+    action()
+      .catch((e) => setError(errorText(e)))
+      .finally(() => setPending(false));
+  };
 
   return (
-    <Notice title="Waiting for an opponent.">
-      Send them this link, or the code. The game starts as soon as they join.
-      <div className="flex w-full max-w-md flex-col gap-3">
-        <p className="text-5xl font-extrabold tracking-[0.15em] text-foreground">{code}</p>
-        <Button
-          variant="outline"
-          size="lg"
-          className="h-11 self-start text-base"
-          onClick={() => {
-            navigator.clipboard.writeText(link).then(
-              () => setCopied(true),
-              () => setCopied(false),
-            );
-          }}
-        >
-          {copied ? <Check /> : <Copy />}
-          {copied ? "Link copied" : "Copy invite link"}
-        </Button>
+    <div className="flex max-w-2xl flex-col gap-8">
+      <div className="flex flex-col gap-3">
+        <h2 className="text-3xl font-extrabold tracking-[-0.03em]">
+          {game.role === "visitor" ? `${game.host.name}'s room` : "Room"}{" "}
+          <span className="whitespace-nowrap tracking-[0.06em]">{game.code}</span>
+        </h2>
+        {game.isHost && !full ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-muted-foreground">Send this code or the link to your opponent.</p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                navigator.clipboard.writeText(window.location.href).then(
+                  () => setCopied(true),
+                  () => setCopied(false),
+                );
+              }}
+            >
+              {copied ? <Check /> : <Copy />}
+              {copied ? "Link copied" : "Copy invite link"}
+            </Button>
+          </div>
+        ) : null}
       </div>
-    </Notice>
+
+      <ol className="grid gap-3 sm:grid-cols-2">
+        <PlayerSlot label="Room creator" name={game.host.name} you={game.host.isYou} />
+        <PlayerSlot label="Opponent" name={game.guest?.name ?? null} you={game.guest?.isYou ?? false} />
+      </ol>
+
+      <div className="flex flex-col items-start gap-3">
+        {game.isHost ? (
+          <>
+            <Button
+              size="lg"
+              className="h-12 px-6 text-base"
+              disabled={!full || pending}
+              onClick={() => run(() => start({ code: game.code }))}
+            >
+              Start game
+            </Button>
+            <p className="text-sm text-muted-foreground">
+              {full
+                ? "When you start, you both get 5 minutes to write a secret equation."
+                : "You can start once your opponent joins."}
+            </p>
+          </>
+        ) : game.role === "player" ? (
+          <p className="text-lg text-muted-foreground">You&apos;re in. Waiting for {game.host.name} to start the game.</p>
+        ) : full ? (
+          <p className="text-lg text-muted-foreground">This room already has two players.</p>
+        ) : (
+          <Button
+            size="lg"
+            className="h-12 px-6 text-base"
+            disabled={pending}
+            onClick={() => run(() => join({ code: game.code }))}
+          >
+            Join room
+          </Button>
+        )}
+        {error ? (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -313,7 +367,7 @@ function FinishedView({ game, opponentName }: { game: Game; opponentName: string
       </div>
       <div className="flex flex-wrap gap-3">
         <Button size="lg" className="h-11 text-base" onClick={() => create().then((code) => router.push(`/games/eq-guess/${code}`))}>
-          Start a new game
+          Create a new room
         </Button>
         <Link href="/" className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 text-base" })}>
           Back to all games

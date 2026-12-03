@@ -118,8 +118,24 @@ export const join = mutation({
     const userId = await requireUser(ctx);
     const game = await gameByCode(ctx, code);
     if (game.hostId === userId || game.guestId === userId) return null;
-    if (game.phase !== "waiting") throw new ConvexError("This game already has two players.");
+    if (game.phase !== "waiting" || game.guestId !== undefined) {
+      throw new ConvexError("This room already has two players.");
+    }
     await ctx.db.patch(game._id, { guestId: userId });
+    return null;
+  },
+});
+
+/** The room's creator starts the match once an opponent has joined. */
+export const start = mutation({
+  args: { code: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { code }) => {
+    const userId = await requireUser(ctx);
+    const game = await gameByCode(ctx, code);
+    if (game.hostId !== userId) throw new ConvexError("Only the player who made the room can start it.");
+    if (game.phase !== "waiting") throw new ConvexError("This game has already started.");
+    if (game.guestId === undefined) throw new ConvexError("Wait for an opponent to join first.");
     await startPhase(ctx, game, { phase: "setup", attempt: 0, round: 0 });
     return null;
   },
@@ -224,6 +240,7 @@ export const get = query({
       attempt: v.number(),
       round: v.number(),
       role: v.union(v.literal("player"), v.literal("visitor")),
+      isHost: v.boolean(),
       host: vPlayer,
       guest: v.union(vPlayer, v.null()),
       yourSecret: v.union(v.string(), v.null()),
@@ -304,6 +321,7 @@ export const get = query({
       attempt: game.attempt,
       round: game.round,
       role: isPlayer ? ("player" as const) : ("visitor" as const),
+      isHost: game.hostId === userId,
       host: await player(game.hostId),
       guest: game.guestId ? await player(game.guestId) : null,
       yourSecret: secrets.find((s) => s.userId === userId)?.equation ?? null,
