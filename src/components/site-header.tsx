@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { api } from "../../convex/_generated/api";
 
 export function SiteHeader() {
@@ -18,16 +19,19 @@ export function SiteHeader() {
       >
         Jedi Games
       </Link>
-      {viewer ? (
-        <div className="flex items-center gap-2 text-sm">
-          <span className="hidden text-muted-foreground sm:inline">
-            Signed in as <span className="font-medium text-foreground">{viewer.username}</span>
-          </span>
-          <Button variant="ghost" size="sm" onClick={() => void signOut()}>
-            Sign out
-          </Button>
-        </div>
-      ) : null}
+      <div className="flex items-center gap-2 text-sm">
+        <ThemeToggle />
+        {viewer ? (
+          <>
+            <span className="hidden text-muted-foreground sm:inline">
+              Signed in as <span className="font-medium text-foreground">{viewer.username}</span>
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+              Sign out
+            </Button>
+          </>
+        ) : null}
+      </div>
     </header>
   );
 }

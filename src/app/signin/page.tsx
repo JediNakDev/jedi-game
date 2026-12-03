@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { games } from "@/lib/games";
 import { api } from "../../../convex/_generated/api";
 
@@ -60,7 +61,12 @@ export default function SignInPage() {
   return (
     <main className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-12 px-4 py-16 sm:px-6 md:grid-cols-[1.1fr_1fr]">
       <div>
-        <p className="text-lg font-extrabold tracking-tight">Jedi Games</p>
+        <div className="flex items-center justify-between">
+          <p className="text-lg font-extrabold tracking-tight">Jedi Games</p>
+          <span className="md:hidden">
+            <ThemeToggle />
+          </span>
+        </div>
         <h1 className="mt-6 max-w-[12ch] text-5xl leading-[0.95] font-extrabold tracking-[-0.035em] sm:text-6xl">
           {isSignIn ? "Welcome back." : "Make an account."}
         </h1>
@@ -82,6 +88,10 @@ export default function SignInPage() {
             </span>
           ))}
         </div>
+      </div>
+
+      <div className="fixed top-4 right-4 hidden md:block">
+        <ThemeToggle />
       </div>
 
       <form onSubmit={onSubmit} className="flex flex-col gap-5 rounded-2xl bg-card p-6 shadow-[inset_0_0_0_1px_var(--border)] sm:p-8">
