@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { checkSecret, type Mark } from "../../../convex/lib/eqGuess";
@@ -50,6 +50,7 @@ function useGameSounds(game: Game | null | undefined) {
     if (!before.guest && game.guest) play("join");
     if (game.phase === "setup" && (before.phase !== "setup" || before.attempt !== game.attempt)) play("start");
     if (!before.opponentLockedIn && game.opponentLockedIn) play("submit");
+    if (!before.opponentReady && game.opponentReady) play("join");
 
     let after = 0;
     const marked = game.yourGuesses.filter((r) => r.marks);
@@ -58,6 +59,7 @@ function useGameSounds(game: Game | null | undefined) {
       [...marks].forEach((m, i) => play(markSound[m as Mark], i * FLIP_STEP + 0.1));
       after = marks.length * FLIP_STEP + 0.4;
     }
+    if (game.phase === "tied" && before.phase !== "tied") play("draw", after);
     if (game.phase === "finished" && before.phase !== "finished" && game.result) {
       play(game.result.outcome === "won" ? "win" : "lose", after);
     }
@@ -114,6 +116,8 @@ export function EqGuessRoom({ game, onLeave, onCreateRoom }: { game: Game | null
         <SetupView game={game} opponentName={opponentName} />
       ) : game.phase === "guessing" ? (
         <GuessingView game={game} opponentName={opponentName} />
+      ) : game.phase === "tied" ? (
+        <TiedView game={game} opponentName={opponentName} />
       ) : (
         <FinishedView game={game} opponentName={opponentName} onCreateRoom={onCreateRoom} />
       )}
@@ -165,7 +169,7 @@ function SetupView({ game, opponentName }: { game: Game; opponentName: string })
     <div className="flex flex-col gap-6">
       {game.attempt > 0 ? (
         <p className="max-w-prose rounded-xl bg-muted px-4 py-3 font-medium">
-          You both cracked it in the same round. Write new equations to play again.
+          New equations, same match. First to crack the other&apos;s wins.
         </p>
       ) : null}
       {game.yourSecret === null ? (
@@ -173,7 +177,7 @@ function SetupView({ game, opponentName }: { game: Game; opponentName: string })
           <div>
             <h2 className="text-3xl font-extrabold tracking-[-0.03em]">Write your secret equation.</h2>
             <p className="mt-2 max-w-prose text-muted-foreground">
-              It must be true and fill all 9 cells, with one =. ^ is worked out first, then × and ÷, then + and −.
+              It must be true and fill all 9 cells, with one = and each of + − × ÷ ^ at most once. ^ is worked out first, then × and ÷, then + and −.
               {game.opponentLockedIn ? ` ${opponentName} has locked in theirs.` : ""}
             </p>
           </div>
@@ -234,6 +238,7 @@ function GuessingView({ game, opponentName }: { game: Game; opponentName: string
           <EquationEntry
             key={game.round}
             submitLabel={`Send round ${game.round} guess`}
+            gutter={game.round}
             check={game.strictGuesses ? checkSecret : undefined}
             keyMarks={bestMarks(game.yourGuesses)}
             onSubmit={(guess) =>
@@ -282,6 +287,89 @@ function SmallRows({ rows }: { rows: Row[] }) {
   );
 }
 
+/** Both equations, each above the guesses made at it. */
+function Reveal({ game, opponentName }: { game: Game; opponentName: string }) {
+  return (
+    <div className="grid gap-8 sm:grid-cols-2">
+      <div className="flex flex-col gap-2">
+        <h3 className="font-bold">{opponentName}&apos;s equation</h3>
+        {game.opponentSecret ? (
+          <EquationCells value={game.opponentSecret} size="sm" />
+        ) : (
+          <p className="text-sm text-muted-foreground">They never locked one in.</p>
+        )}
+        <SmallRows rows={game.yourGuesses} />
+      </div>
+      <div className="flex flex-col gap-2">
+        <h3 className="font-bold">Your equation</h3>
+        {game.yourSecret ? (
+          <EquationCells value={game.yourSecret} size="sm" />
+        ) : (
+          <p className="text-sm text-muted-foreground">You never locked one in.</p>
+        )}
+        <SmallRows rows={game.opponentGuesses} />
+      </div>
+    </div>
+  );
+}
+
+function TiedView({ game, opponentName }: { game: Game; opponentName: string }) {
+  const ready = useMutation(api.eqGuess.ready);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div>
+        <h2 className="anim-slam origin-left text-5xl font-extrabold tracking-[-0.035em] text-(--eq-yellow) sm:text-6xl">
+          Dead heat.
+        </h2>
+        <p className="anim-rise mt-3 max-w-prose text-lg text-muted-foreground" style={{ "--delay": "400ms" } as CSSProperties}>
+          You both cracked it in round {game.round}, so nobody wins yet. When you&apos;re both ready, you each write a new
+          equation and play again.
+        </p>
+      </div>
+      <Reveal game={game} opponentName={opponentName} />
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        {game.youReady ? (
+          <p className="rounded-xl bg-muted px-4 py-3 font-medium">
+            <span className="waiting-dots">You&apos;re ready. Waiting for {opponentName}</span>
+          </p>
+        ) : (
+          <Button
+            size="lg"
+            className="h-11 px-6 text-base"
+            disabled={pending}
+            onClick={async () => {
+              setError(null);
+              setPending(true);
+              play("tap");
+              try {
+                await ready({ code: game.code });
+              } catch (e) {
+                setError(errorText(e));
+              }
+              setPending(false);
+            }}
+          >
+            Ready for new equations
+          </Button>
+        )}
+        {!game.youReady ? (
+          <p className="text-sm text-muted-foreground">
+            {game.opponentReady ? `${opponentName} is ready.` : <span className="waiting-dots">{opponentName} isn&apos;t ready yet</span>}
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function FinishedView({
   game,
   opponentName,
@@ -314,26 +402,7 @@ function FinishedView({
           </p>
         ) : null}
       </div>
-      <div className="grid gap-8 sm:grid-cols-2">
-        <div className="flex flex-col gap-2">
-          <h3 className="font-bold">{opponentName}&apos;s equation</h3>
-          {game.opponentSecret ? (
-            <EquationCells value={game.opponentSecret} size="sm" />
-          ) : (
-            <p className="text-sm text-muted-foreground">They never locked one in.</p>
-          )}
-          <SmallRows rows={game.yourGuesses} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <h3 className="font-bold">Your equation</h3>
-          {game.yourSecret ? (
-            <EquationCells value={game.yourSecret} size="sm" />
-          ) : (
-            <p className="text-sm text-muted-foreground">You never locked one in.</p>
-          )}
-          <SmallRows rows={game.opponentGuesses} />
-        </div>
-      </div>
+      <Reveal game={game} opponentName={opponentName} />
       <div className="flex flex-wrap gap-3">
         <Button size="lg" className="h-11 text-base" onClick={onCreateRoom}>
           Create a new room

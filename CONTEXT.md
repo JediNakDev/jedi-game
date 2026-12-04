@@ -151,7 +151,8 @@ detail on the page.
 
 - An equation is exactly 9 cells, one character per cell, from `0-9` and
   `+ - * / ^ =` (shown as + − × ÷ ^ =).
-- A secret equation has exactly one `=`, starts and ends with a digit, never
+- A secret equation has exactly one `=`, uses each of `+ - * / ^` at most
+  once, starts and ends with a digit, never
   puts two symbols together, has no leading zeros, and is true. `^` is
   worked out first (right to left), then `×` and `÷`, then `+` and `−`, with
   exact fractions.
@@ -160,8 +161,14 @@ detail on the page.
 - Clues work like Wordle: greens first, then yellows from the characters
   left over.
 - Each phase lasts 5 minutes. Missing the setup deadline loses (or ends with
-  no winner if both miss). If both players solve in the same round, they
-  write new equations and play again.
+  no winner if both miss). If both players solve in the same round, the
+  match goes to the `tied` phase: both equations and all guesses are shown,
+  and each player presses Ready (`readyIds`). When both have, or after
+  5 minutes, they write new equations (`attempt` goes up) and play again.
+- **Entry.** Tap a cell, or use the arrow keys, Home and End, to edit
+  anywhere in the equation. Typing fills the selected cell and moves right;
+  Backspace clears it or the one before. While guessing, the entry row has
+  the round number beside it so it lines up with earlier guesses.
 
 The rules live in `convex/lib/eqGuess.ts`, shared by the server and the
 browser.

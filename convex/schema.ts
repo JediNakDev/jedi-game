@@ -149,8 +149,13 @@ export default defineSchema({
       v.literal("waiting"),
       v.literal("setup"),
       v.literal("guessing"),
+      // Both players cracked it in the same round: both equations are shown
+      // until both press Ready, then new equations are written.
+      v.literal("tied"),
       v.literal("finished"),
     ),
+    // Players who pressed Ready in the "tied" phase.
+    readyIds: v.optional(v.array(v.id("users"))),
     // Room setting: guesses must be true equations, like secrets. Off by default.
     strictGuesses: v.optional(v.boolean()),
     // Bumped when both players solve in the same round and the match replays.

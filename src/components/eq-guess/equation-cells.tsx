@@ -24,6 +24,7 @@ export function EquationCells({
   size = "md",
   label,
   editing = false,
+  onSelect,
 }: {
   value: string;
   marks?: string | null;
@@ -32,6 +33,8 @@ export function EquationCells({
   size?: "sm" | "md";
   label?: string;
   editing?: boolean;
+  /** Makes each cell a button that picks it, for editing. */
+  onSelect?: (index: number) => void;
 }) {
   return (
     <ol
@@ -39,7 +42,7 @@ export function EquationCells({
       className={cn("grid grid-cols-9", size === "md" ? "max-w-[30rem] gap-1.5" : "max-w-[19rem] gap-1")}
     >
       {Array.from({ length: CELLS }, (_, i) => {
-        const char = value[i];
+        const char = value[i]?.trim();
         const mark = marks?.[i] as Mark | undefined;
         return (
           <li
@@ -48,18 +51,27 @@ export function EquationCells({
             style={{ "--i": i } as CSSProperties}
             aria-label={char ? `${displayChar(char)}${mark ? `, ${markName[mark]}` : ""}` : "empty"}
             className={cn(
-              "grid aspect-square place-items-center font-bold tabular-nums select-none",
+              "relative grid aspect-square place-items-center font-bold tabular-nums select-none",
               size === "md" ? "rounded-lg text-xl sm:text-2xl" : "rounded-md text-sm sm:text-base",
               mark
                 ? markStyle[mark]
                 : char
                   ? "bg-card shadow-[inset_0_0_0_2px_var(--input)]"
                   : "shadow-[inset_0_0_0_2px_var(--border)]",
-              cursor === i && "shadow-[inset_0_0_0_2px_var(--ring)]",
+              cursor === i && "shadow-[inset_0_0_0_3px_var(--ring)]",
               mark ? "anim-flip" : editing && char && "anim-pop",
             )}
           >
             {char ? displayChar(char) : null}
+            {onSelect ? (
+              <button
+                type="button"
+                onClick={() => onSelect(i)}
+                aria-label={`Cell ${i + 1}${char ? `, ${displayChar(char)}` : ", empty"}`}
+                aria-current={cursor === i || undefined}
+                className="absolute inset-0 cursor-pointer rounded-[inherit] outline-none focus-visible:ring-3 focus-visible:ring-ring"
+              />
+            ) : null}
           </li>
         );
       })}

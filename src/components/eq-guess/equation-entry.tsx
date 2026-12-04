@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { CornerDownLeft, Delete } from "lucide-react";
 import { ALLOWED, CELLS, DIGITS, displayChar, type Check, type Mark } from "../../../convex/lib/eqGuess";
 import { Button } from "@/components/ui/button";
@@ -16,8 +16,11 @@ const keyTone: Record<Mark, string> = {
   r: "bg-(--eq-red)/80 text-white hover:bg-(--eq-red)/70",
 };
 
+const EMPTY = Array<string>(CELLS).fill("");
+
 /**
- * Nine-cell input with an on-screen keypad and keyboard support.
+ * Nine-cell input with an on-screen keypad and keyboard support. Tap a cell
+ * or use the arrow keys to edit anywhere in the equation.
  * `check` runs once all cells are full; its reason is shown and blocks submit.
  */
 export function EquationEntry({
@@ -25,6 +28,7 @@ export function EquationEntry({
   onSubmit,
   check,
   keyMarks,
+  gutter,
 }: {
   submitLabel: string;
   /** Resolves to an error message, or null on success. */
@@ -32,14 +36,20 @@ export function EquationEntry({
   check?: (value: string) => Check;
   /** Best clue seen so far for each character, to tint the keypad. */
   keyMarks?: Map<string, Mark>;
+  /** Shown left of the cells, like the round number on guess rows, so the entry lines up with them. */
+  gutter?: ReactNode;
 }) {
-  const [value, setValue] = useState("");
+  const [cells, setCells] = useState(EMPTY);
+  // The cell the next character goes into; CELLS means past the end.
+  const [cursor, setCursor] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   // Bumped to replay the shake on the cells.
   const [shakes, setShakes] = useState(0);
 
-  const full = value.length === CELLS;
+  const value = cells.join("");
+  const left = cells.filter((c) => !c).length;
+  const full = left === 0;
   const verdict = full && check ? check(value) : null;
   const problem = error ?? (verdict && !verdict.ok ? verdict.reason : null);
 
@@ -47,17 +57,30 @@ export function EquationEntry({
     setShakes((n) => n + 1);
     play("error");
   }
-  function type(char: string) {
-    if (value.length >= CELLS) return reject();
+  function edit(next: string[], nextCursor: number) {
     setError(null);
-    setValue(value + char);
+    setCells(next);
+    setCursor(nextCursor);
+  }
+  function type(char: string) {
+    // Past the end, fill the first gap if there is one.
+    const at = cursor < CELLS ? cursor : cells.indexOf("");
+    if (at === -1) return reject();
+    edit(cells.with(at, char), at + 1);
     play("tap");
   }
   function erase() {
-    if (value.length === 0) return;
-    setError(null);
-    setValue(value.slice(0, -1));
+    // Clear the selected cell, or else the one before it.
+    const at = cursor < CELLS && cells[cursor] ? cursor : cursor - 1;
+    if (at < 0 || !cells[at]) {
+      if (at >= 0) setCursor(at);
+      return;
+    }
+    edit(cells.with(at, ""), at);
     play("erase");
+  }
+  function moveTo(i: number) {
+    setCursor(Math.max(0, Math.min(CELLS, i)));
   }
   async function submit() {
     if (pending) return;
@@ -74,10 +97,16 @@ export function EquationEntry({
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return;
+    if (e.target instanceof HTMLElement && e.target.closest("input, textarea, [role=dialog]")) return;
     const char = KEY_ALIASES[e.key] ?? e.key;
     if (e.key === "Enter") void submit();
     else if (e.key === "Backspace") erase();
+    else if (e.key === "Delete") {
+      if (cursor < CELLS && cells[cursor]) edit(cells.with(cursor, ""), cursor);
+    } else if (e.key === "ArrowLeft") moveTo(cursor - 1);
+    else if (e.key === "ArrowRight") moveTo(cursor + 1);
+    else if (e.key === "Home") moveTo(0);
+    else if (e.key === "End") moveTo(CELLS);
     else if (char.length === 1 && ALLOWED.includes(char)) type(char);
     else return;
     e.preventDefault();
@@ -106,14 +135,38 @@ export function EquationEntry({
   );
 
   return (
-    <div className="flex max-w-[30rem] flex-col gap-4">
-      <div key={shakes} className={shakes ? "anim-shake" : undefined}>
-        <EquationCells value={value} cursor={full ? undefined : value.length} label="Your entry" editing />
+    <div className={cn("flex flex-col gap-4", gutter === undefined ? "max-w-[30rem]" : "max-w-[32rem]")}>
+      <div className={cn(gutter !== undefined && "flex items-center gap-2 sm:gap-3")}>
+        {gutter !== undefined ? (
+          <span className="w-5 shrink-0 text-right text-sm font-bold tabular-nums">{gutter}</span>
+        ) : null}
+        <div key={shakes} className={cn("flex-1", shakes ? "anim-shake" : undefined)}>
+          <EquationCells
+            value={cells.map((c) => c || " ").join("")}
+            cursor={cursor < CELLS ? cursor : undefined}
+            onSelect={(i) => {
+              setCursor(i);
+              play("tap");
+            }}
+            label="Your entry"
+            editing
+          />
+        </div>
       </div>
-      <p role="status" className={cn("min-h-5 text-sm", problem ? "font-medium text-destructive" : "text-muted-foreground")}>
-        {problem ?? (full ? "Ready. Press Enter or the button." : `${CELLS - value.length} cells left.`)}
+      <p
+        role="status"
+        className={cn(
+          "min-h-5 text-sm",
+          gutter !== undefined && "pl-7 sm:pl-8",
+          problem ? "font-medium text-destructive" : "text-muted-foreground",
+        )}
+      >
+        {problem ??
+          (full
+            ? "Ready. Press Enter or the button."
+            : `${left} ${left === 1 ? "cell" : "cells"} left. Tap a cell to change it.`)}
       </p>
-      <div className="flex flex-col gap-1.5">
+      <div className={cn("flex flex-col gap-1.5", gutter !== undefined && "pl-7 sm:pl-8")}>
         <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
           {DIGITS.slice(1).split("").map(key)}
           {key("0")}
@@ -123,7 +176,7 @@ export function EquationEntry({
           <Button
             type="button"
             variant="secondary"
-            disabled={pending || value.length === 0}
+            disabled={pending || left === CELLS}
             onClick={erase}
             aria-label="Delete"
             className="h-12 min-w-0 flex-[1.6] px-0 transition-[scale] active:scale-90"

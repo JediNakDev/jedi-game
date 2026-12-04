@@ -2,7 +2,7 @@
 //
 // An equation is exactly 9 cells, one character per cell, drawn from the
 // digits 0-9 and the symbols + - * / ^ =. A secret equation must:
-// - contain exactly one "=",
+// - contain exactly one "=", and each of + - * / ^ at most once,
 // - start and end with a digit and never put two symbols next to each other,
 // - not write a multi-digit number with a leading zero,
 // - be true, evaluating "^" first (right to left), then * and / (left to
@@ -40,6 +40,11 @@ export function checkSecret(eq: string): Check {
 
   const equals = [...eq].filter((c) => c === "=").length;
   if (equals !== 1) return { ok: false, reason: "Use exactly one = sign." };
+  for (const op of "+-*/^") {
+    if (eq.indexOf(op) !== eq.lastIndexOf(op)) {
+      return { ok: false, reason: `Use each symbol only once: there's more than one ${displayChar(op)}.` };
+    }
+  }
   if (!isDigit(eq[0]) || !isDigit(eq[CELLS - 1])) {
     return { ok: false, reason: "Start and end with a number." };
   }

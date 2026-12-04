@@ -39,22 +39,22 @@ export function RulesButton() {
             from 0–9 and + − × ÷ ^ =. Miss the time and you lose.
           </li>
           <li>
-            The equation must be true and use exactly one =. It has to start and end with a number, never put two
+            The equation must be true and use exactly one =. Each of + − × ÷ ^ can appear at most once. It has to start and end with a number, never put two
             symbols side by side, and never start a number with 0, like 07. ^ means &ldquo;to the power of&rdquo; and
             is worked out first, then × and ÷, then + and −.
           </li>
           <li>
             Each round, both players have 5 minutes to guess the other&apos;s equation. A guess only needs 9 cells,
             unless the room creator turned on <strong>Guesses must be true equations</strong> in settings. Skip a round
-            and you get no clues for it.
+            and you get no clues for it. Tap a cell to change it.
           </li>
           <li>
             When both guesses are in, or the time runs out, the clues appear. If a guess repeats a character the
             equation has only once, the extras turn red.
           </li>
           <li>
-            The first to guess the whole equation wins. If you both get it in the same round, you write new equations
-            and play again.
+            The first to guess the whole equation wins. If you both get it in the same round, both equations are
+            shown, and once you&apos;re both ready you write new ones and play again.
           </li>
         </ol>
       </DialogContent>

@@ -48,7 +48,7 @@ async function startPhase(
   patch: Pick<Doc<"eqGames">, "phase" | "attempt" | "round">,
 ) {
   const phaseEndsAt = Date.now() + PHASE_MS;
-  await ctx.db.patch(game._id, { ...patch, phaseEndsAt });
+  await ctx.db.patch(game._id, { ...patch, phaseEndsAt, readyIds: undefined });
   await ctx.scheduler.runAt(phaseEndsAt, internal.eqGuess.timeUp, {
     gameId: game._id,
     token: phaseToken({ ...game, ...patch }),
@@ -106,8 +106,9 @@ async function resolveRound(ctx: MutationCtx, game: Doc<"eqGames">) {
 
   if (solvers.length === 1) return finish(ctx, game, solvers[0], "solved");
   if (solvers.length === 2) {
-    // Both cracked it in the same round: new equations, play again.
-    return startPhase(ctx, game, { phase: "setup", attempt: game.attempt + 1, round: 0 });
+    // Both cracked it in the same round: show both equations, then play again
+    // once both players are ready.
+    return startPhase(ctx, game, { phase: "tied", attempt: game.attempt, round: game.round });
   }
   return startPhase(ctx, game, { phase: "guessing", attempt: game.attempt, round: game.round + 1 });
 }
@@ -236,6 +237,27 @@ export const submitGuess = mutation({
   },
 });
 
+/** After a tie, each player presses Ready. When both have, new equations are written. */
+export const ready = mutation({
+  args: { code: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { code }) => {
+    const userId = await requireUser(ctx);
+    const game = await gameByCode(ctx, code);
+    if (game.phase !== "tied" || opponentOf(game, userId) === undefined) {
+      throw new ConvexError("There's nothing to get ready for right now.");
+    }
+    const readyIds = game.readyIds ?? [];
+    if (readyIds.includes(userId)) return null;
+    if (readyIds.length === 1) {
+      await startPhase(ctx, game, { phase: "setup", attempt: game.attempt + 1, round: 0 });
+    } else {
+      await ctx.db.patch(game._id, { readyIds: [userId] });
+    }
+    return null;
+  },
+});
+
 /** Runs when a phase's clock hits zero. Ignored if the phase already moved on. */
 export const timeUp = internalMutation({
   args: { gameId: v.id("eqGames"), token: v.string() },
@@ -246,6 +268,9 @@ export const timeUp = internalMutation({
 
     if (game.phase === "guessing") {
       await resolveRound(ctx, game);
+    } else if (game.phase === "tied") {
+      // Nobody has to wait forever for Ready: the next equations start anyway.
+      await startPhase(ctx, game, { phase: "setup", attempt: game.attempt + 1, round: 0 });
     } else if (game.phase === "setup") {
       // Whoever locked in an equation wins; if nobody did, nobody wins.
       const secret = await ctx.db
@@ -284,6 +309,8 @@ export const get = query({
       yourSecret: v.union(v.string(), v.null()),
       opponentSecret: v.union(v.string(), v.null()),
       opponentLockedIn: v.boolean(),
+      youReady: v.boolean(),
+      opponentReady: v.boolean(),
       yourGuesses: v.array(vGuessRow),
       opponentGuesses: v.array(vGuessRow),
       youGuessedThisRound: v.boolean(),
@@ -321,6 +348,8 @@ export const get = query({
         .collect(),
     ]);
     const finished = game.phase === "finished";
+    // Secrets are shown at the end, and after a tie before new ones are written.
+    const revealed = finished || game.phase === "tied";
     const rows = (who: Id<"users"> | undefined) =>
       guesses
         .filter((g) => g.userId === who && (who === userId || g.marks !== undefined))
@@ -364,8 +393,10 @@ export const get = query({
       host: await player(game.hostId),
       guest: game.guestId ? await player(game.guestId) : null,
       yourSecret: secrets.find((s) => s.userId === userId)?.equation ?? null,
-      opponentSecret: finished ? (secrets.find((s) => s.userId === opponentId)?.equation ?? null) : null,
+      opponentSecret: revealed && isPlayer ? (secrets.find((s) => s.userId === opponentId)?.equation ?? null) : null,
       opponentLockedIn: secrets.some((s) => s.userId === opponentId),
+      youReady: (game.readyIds ?? []).includes(userId),
+      opponentReady: opponentId !== undefined && (game.readyIds ?? []).includes(opponentId),
       yourGuesses: isPlayer ? rows(userId) : [],
       opponentGuesses: isPlayer ? rows(opponentId) : [],
       youGuessedThisRound: guessedNow(userId),

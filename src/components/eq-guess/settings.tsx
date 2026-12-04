@@ -40,7 +40,7 @@ export function SettingsButton({ game }: { game: Game }) {
           <span className="flex flex-col gap-1">
             <span className="font-semibold">Guesses must be true equations</span>
             <span className="text-sm text-muted-foreground">
-              Every guess follows the same rules as a secret: true, one =, no leading zeros. Harder, and every guess
+              Every guess follows the same rules as a secret: true, one =, each symbol once, no leading zeros. Harder, and every guess
               tells you more.
             </span>
           </span>
