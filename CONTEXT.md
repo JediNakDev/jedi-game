@@ -165,6 +165,11 @@ detail on the page.
   match goes to the `tied` phase: both equations and all guesses are shown,
   and each player presses Ready (`readyIds`). When both have, or after
   5 minutes, they write new equations (`attempt` goes up) and play again.
+- **Rematch in the same room.** After a match, both players press *Play
+  again in this room* (the same `readyIds` as a tie). The room goes back to
+  writing equations with `attempt` bumped and `matchAttempt` set to it, so
+  each match's history row counts only its own tie replays. A room can hold
+  several `eqGuessHistory` rows, and the header shows the room's score.
 - **Entry.** Tap a cell, or use the arrow keys, Home and End, to edit
   anywhere in the equation. Typing fills the selected cell and moves right;
   Backspace clears it or the one before. While guessing, the entry row has

@@ -54,7 +54,8 @@ export function RulesButton() {
           </li>
           <li>
             The first to guess the whole equation wins. If you both get it in the same round, both equations are
-            shown, and once you&apos;re both ready you write new ones and play again.
+            shown, and once you&apos;re both ready you write new ones and play again. After a match, you can both press
+            <strong> Play again in this room</strong> for another, and the room keeps score.
           </li>
         </ol>
       </DialogContent>

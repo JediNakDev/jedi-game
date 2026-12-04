@@ -54,6 +54,7 @@ export default defineSchema({
     hostSecret: v.optional(v.string()),
     guestSecret: v.optional(v.string()),
     // Times the match was played; more than 1 means both players solved in the same round.
+    // A room can host several matches, so a room can have several rows.
     attempts: v.number(),
     rounds: v.number(),
     strictGuesses: v.optional(v.boolean()),
@@ -154,7 +155,9 @@ export default defineSchema({
       v.literal("tied"),
       v.literal("finished"),
     ),
-    // Players who pressed Ready in the "tied" phase.
+    // Players who pressed Ready in the "tied" phase, or Play again once finished.
+    // The attempt the current match started at; a room can host many matches.
+    matchAttempt: v.optional(v.number()),
     readyIds: v.optional(v.array(v.id("users"))),
     // Room setting: guesses must be true equations, like secrets. Off by default.
     strictGuesses: v.optional(v.boolean()),

@@ -87,6 +87,9 @@ export function EqGuessRoom({ game, onLeave, onCreateRoom }: { game: Game | null
 
   const opponent = game.host.isYou ? game.guest : game.host;
   const opponentName = opponent?.name ?? "your opponent";
+  // Matches played in this room. A visitor's "you" is the host.
+  const matches = game.score.you + game.score.opponent + game.score.draws;
+  const hostScore = game.guest?.isYou ? game.score.opponent : game.score.you;
 
   return (
     <div className="flex flex-col gap-8">
@@ -94,7 +97,13 @@ export function EqGuessRoom({ game, onLeave, onCreateRoom }: { game: Game | null
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-lg">
             <span className="font-bold">{game.host.name}</span>
-            <span className="text-muted-foreground"> vs </span>
+            {matches > 0 ? (
+              <span key={matches} className="anim-pop mx-2 inline-block rounded-lg bg-muted px-2 py-0.5 font-bold tabular-nums">
+                {hostScore} – {matches - hostScore - game.score.draws}
+              </span>
+            ) : (
+              <span className="text-muted-foreground"> vs </span>
+            )}
             <span className="font-bold">{game.guest?.name}</span>
           </p>
           <div className="flex items-center gap-3">
@@ -167,7 +176,7 @@ function SetupView({ game, opponentName }: { game: Game; opponentName: string })
 
   return (
     <div className="flex flex-col gap-6">
-      {game.attempt > 0 ? (
+      {game.tieReplay ? (
         <p className="max-w-prose rounded-xl bg-muted px-4 py-3 font-medium">
           New equations, same match. First to crack the other&apos;s wins.
         </p>
@@ -314,10 +323,6 @@ function Reveal({ game, opponentName }: { game: Game; opponentName: string }) {
 }
 
 function TiedView({ game, opponentName }: { game: Game; opponentName: string }) {
-  const ready = useMutation(api.eqGuess.ready);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
   return (
     <div className="flex flex-col gap-8">
       <div>
@@ -330,10 +335,33 @@ function TiedView({ game, opponentName }: { game: Game; opponentName: string }) 
         </p>
       </div>
       <Reveal game={game} opponentName={opponentName} />
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      <ReadyButton game={game} opponentName={opponentName} label="Ready for new equations" />
+    </div>
+  );
+}
+
+/** Both players press it to move on: after a tie, or to play again in the same room. */
+function ReadyButton({
+  game,
+  opponentName,
+  label,
+  children,
+}: {
+  game: Game;
+  opponentName: string;
+  label: string;
+  children?: ReactNode;
+}) {
+  const ready = useMutation(api.eqGuess.ready);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {game.youReady ? (
-          <p className="rounded-xl bg-muted px-4 py-3 font-medium">
-            <span className="waiting-dots">You&apos;re ready. Waiting for {opponentName}</span>
+          <p className="h-11 content-center rounded-xl bg-muted px-4 font-medium">
+            <span className="waiting-dots">Waiting for {opponentName}</span>
           </p>
         ) : (
           <Button
@@ -352,20 +380,25 @@ function TiedView({ game, opponentName }: { game: Game; opponentName: string }) 
               setPending(false);
             }}
           >
-            Ready for new equations
+            {label}
           </Button>
         )}
         {!game.youReady ? (
           <p className="text-sm text-muted-foreground">
-            {game.opponentReady ? `${opponentName} is ready.` : <span className="waiting-dots">{opponentName} isn&apos;t ready yet</span>}
-          </p>
-        ) : null}
-        {error ? (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {error}
+            {game.opponentReady ? (
+              <strong className="text-foreground">{opponentName} is ready.</strong>
+            ) : (
+              <span className="waiting-dots">{opponentName} isn&apos;t ready yet</span>
+            )}
           </p>
         ) : null}
       </div>
+      {error ? (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {children ? <div className="flex flex-wrap gap-3">{children}</div> : null}
     </div>
   );
 }
@@ -403,8 +436,8 @@ function FinishedView({
         ) : null}
       </div>
       <Reveal game={game} opponentName={opponentName} />
-      <div className="flex flex-wrap gap-3">
-        <Button size="lg" className="h-11 text-base" onClick={onCreateRoom}>
+      <ReadyButton game={game} opponentName={opponentName} label="Play again in this room">
+        <Button variant="outline" size="lg" className="h-11 text-base" onClick={onCreateRoom}>
           Create a new room
         </Button>
         <Link href="/history" className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 text-base" })}>
@@ -413,7 +446,7 @@ function FinishedView({
         <Link href="/" className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 text-base" })}>
           Back to all games
         </Link>
-      </div>
+      </ReadyButton>
     </div>
   );
 }
