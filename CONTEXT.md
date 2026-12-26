@@ -20,9 +20,8 @@ The games so far:
   daily word, in the style of the popular daily word games but with its own
   name, look and word lists.
 - **Reality** (slug `reality`), a shelf of games played by moving, with a
-  phone as the controller for a bigger screen. Its one game so far is Dino
-  Run, in the style of the browser's offline dinosaur game but with its own
-  art.
+  phone as the controller for a bigger screen: Dino Run, in the style of the
+  browser's offline dinosaur game but with its own art, and Bowling.
 
 ## Tech stack
 
@@ -139,7 +138,7 @@ History is split into a generic layer every game shares and a table per game:
   practice, the date, the answer, every guess and its clues, and hard mode.
   Solo games pass one player to `recordResults`, where no winner means a loss.
 - `realityHistory`: one row per account per finished Reality round: which
-  game, the score, whether it was a new best, jumps, length, phone or
+  game, the score, whether it was a new best, jumps or strikes and spares, length, phone or
   keyboard, and the rivals with their scores. Alone there's no winner, so
   `recordResult` stores the result as `played`, which the win, draw and loss
   totals leave out. Rounds where nobody clears a cactus aren't saved.
@@ -253,12 +252,13 @@ browser.
   the controller, and the QR code opens it. Accounts can't decide, because the
   same one may be signed in on both. Each controller page has a random
   `padId`, kept in `sessionStorage` so a reload gets its place back.
-- **One to three players share the screen**, each with a phone (`MAX_PLAYERS`
-  in `convex/lib/reality.ts`). More lanes wouldn't fit. Each phone is a row in
+- **Players share the screen**, each with a phone: up to three in Dino Run and
+  five in Bowling (`MAX_PLAYERS` in `convex/lib/reality.ts`), as many lanes as
+  fit. Each phone is a row in
   `realityPads`, and loses its place after 15 seconds of quiet. An account can
-  play on several phones. Players pick one of nine dino colors, and `pair`
+  play on several phones. Players pick one of nine colors, and `pair`
   refuses one that's taken.
-- **Rounds.** Alone, a jump starts the run, and the keyboard works too. With
+- **Dino Run rounds.** Alone, a jump starts the run, and the keyboard works too. With
   more players, the first jump means ready, and a 3-second countdown starts
   once everyone is; space or a tap on the screen starts without waiting.
   Everyone gets the same seed in their own lane, and whoever lasts longest
@@ -283,9 +283,30 @@ browser.
   minutes. Cacti are always at least 62 ticks apart, enough to land and lift
   again. A score goes to whoever holds the phone, or the room's creator on
   the keyboard.
-- **Adding a Reality game:** add its key to `vRealityGame`, an entry to
-  `src/components/reality/games.ts`, its art to `shelf.tsx`, its rules to
-  `convex/lib/`, and pick by `room.game` in `screen.tsx` and `finish`.
+- **Bowling: up to five players, everyone at once.** Lanes stand side by side
+  with the pins at the top, and nobody waits for a turn. Ten frames with the
+  usual scoring, highest score wins. Any phone or the screen can start a game,
+  and someone who joins late waits for the next one. With no phones, the
+  screen's keyboard plays a lane.
+- **Throwing** (`src/lib/swing.ts`). The player holds the ball on the phone,
+  swings and lets go. The hardest pull in the last 0.7 seconds sets the speed
+  and turning the wrist sets the spin. Holding means that picking the phone up
+  or swinging back can't throw by mistake. Flicking the ball up works too,
+  for devices with no sensor.
+- **The server decides every throw.** A throw can wait for the server, unlike a
+  jump, so phones call `bowling.roll` directly and don't use WebRTC. The
+  mutation adds a little random stray, more on hard throws, runs the physics in
+  `convex/lib/bowling.ts` and stores the pins left. Screens and phones replay
+  the stored throw to show it, and hold the score back until it lands.
+- `bowlingLanes` has a row per player, kept until the next game starts, so a
+  reloaded screen or phone picks up where it was. A game ends when everyone
+  still there has finished. The screen can also end it early. Only players who
+  finished all ten frames get a place and a line in the history.
+- **Adding a Reality game:** add its key to `vRealityGame`, its limit to
+  `MAX_PLAYERS`, an entry to `src/components/reality/games.ts`, its art to
+  `shelf.tsx`, its rules to `convex/lib/` and `rules.tsx`, its screen to
+  `screen.tsx` and its controller to `pad.tsx`. End rounds with `finishRound`
+  in `convex/reality.ts`, which handles places, wins and history.
 
 ## Adding a game
 

@@ -9,9 +9,11 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as bowling from "../bowling.js";
 import type * as chess from "../chess.js";
 import type * as eqGuess from "../eqGuess.js";
 import type * as history from "../history.js";
+import type * as lib_bowling from "../lib/bowling.js";
 import type * as lib_chess from "../lib/chess.js";
 import type * as lib_dinoRun from "../lib/dinoRun.js";
 import type * as lib_eqGuess from "../lib/eqGuess.js";
@@ -32,9 +34,11 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  bowling: typeof bowling;
   chess: typeof chess;
   eqGuess: typeof eqGuess;
   history: typeof history;
+  "lib/bowling": typeof lib_bowling;
   "lib/chess": typeof lib_chess;
   "lib/dinoRun": typeof lib_dinoRun;
   "lib/eqGuess": typeof lib_eqGuess;

@@ -1,19 +1,19 @@
 // Dino Run's pixel art, drawn for the site. Each letter is one square pixel in
 // the color inkVariable gives it, so the canvas and the page draw the same picture.
 
-import type { DinoColor } from "../../../convex/lib/reality";
+import type { PlayerColor } from "../../../convex/lib/reality";
 
 type Ink = "b" | "s" | "k" | "w" | "g";
 
 /** Dinos whose own color would hide the usual yellow spikes or red headband. */
-const COOL_SPIKES: DinoColor[] = ["yellow", "orange", "lime"];
-const COOL_BANDS: DinoColor[] = ["red", "orange", "pink"];
+const COOL_SPIKES: PlayerColor[] = ["yellow", "orange", "lime"];
+const COOL_BANDS: PlayerColor[] = ["red", "orange", "pink"];
 
 /** The CSS variable for a pixel: body, spikes, headband, white of the eye or cactus green. */
-export function inkVariable(ink: Ink, color: DinoColor) {
-  if (ink === "b") return `--dino-${color}`;
-  if (ink === "s") return COOL_SPIKES.includes(color) ? "--dino-purple" : "--dino-yellow";
-  if (ink === "k") return COOL_BANDS.includes(color) ? "--dino-blue" : "--dino-red";
+export function inkVariable(ink: Ink, color: PlayerColor) {
+  if (ink === "b") return `--player-${color}`;
+  if (ink === "s") return COOL_SPIKES.includes(color) ? "--player-purple" : "--player-yellow";
+  if (ink === "k") return COOL_BANDS.includes(color) ? "--player-blue" : "--player-red";
   return ink === "w" ? "--card" : "--eq-green";
 }
 
@@ -118,7 +118,7 @@ export function PixelSprite({
   className,
 }: {
   name: SpriteName;
-  color?: DinoColor;
+  color?: PlayerColor;
   className?: string;
 }) {
   const rows = SPRITES[name];

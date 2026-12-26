@@ -38,7 +38,7 @@ export const games: Game[] = [
     slug: "reality",
     name: "Reality",
     description:
-      "Games you play by moving. Put one on a big screen and pair up to three phones as controllers. Lift yours to jump.",
+      "Games you play by moving. Put one on a big screen and your phone becomes the controller: lift it to jump, swing it to bowl.",
     icon: Smartphone,
     color: "#8e4ec6",
   },

@@ -5,9 +5,9 @@ export const PAD_BEAT_MS = 5_000;
 /** A phone that has been quiet this long counts as gone. */
 export const PAD_TIMEOUT_MS = 15_000;
 
-/** Each player gets a lane, and more than three don't fit on a screen. */
-export const MAX_PLAYERS = 3;
+/** Each player gets a lane, and this is how many fit on a screen. Bowling's stand side by side. */
+export const MAX_PLAYERS = { "dino-run": 3, bowling: 5 } as const;
 
-/** The colors a player can pick, as stored. Each is a --dino-<color> variable. */
-export const DINO_COLORS = ["purple", "blue", "teal", "lime", "yellow", "orange", "red", "pink", "gray"] as const;
-export type DinoColor = (typeof DINO_COLORS)[number];
+/** The colors a player can pick, as stored. Each is a --player-<color> variable. */
+export const PLAYER_COLORS = ["purple", "blue", "teal", "lime", "yellow", "orange", "red", "pink", "gray"] as const;
+export type PlayerColor = (typeof PLAYER_COLORS)[number];

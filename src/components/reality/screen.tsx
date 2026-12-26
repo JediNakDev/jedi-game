@@ -11,14 +11,16 @@ import { errorText } from "@/lib/errors";
 import { answerPadLink } from "@/lib/pad-link";
 import { play } from "@/lib/sound";
 import { useWakeLock } from "@/lib/wake-lock";
+import { BowlingScreen } from "./bowling-screen";
 import { DinoGame, type DinoGameHandle, type Player } from "./dino-game";
+import { PlayerCard } from "./player-card";
 import { QrCode } from "./qr-code";
 import { PixelSprite } from "./sprites";
 import { useAlivePads } from "./use-alive-pads";
 
 export type Room = NonNullable<FunctionReturnType<typeof api.reality.get>>;
 
-type Pad = Room["pads"][number];
+export type Pad = Room["pads"][number];
 
 /** Runs `onJump` for every jump the phone sends. Returns whether the direct connection is up. */
 function usePadJumps(code: string, pad: Pad, onJump: () => void) {
@@ -68,20 +70,10 @@ function laneNames(pads: Pad[]) {
 
 /** The big screen: the game, who's playing, and how to pair a phone. */
 export function RealityScreen({ room, controllerUrl }: { room: Room; controllerUrl: string }) {
-  const game = useRef<DinoGameHandle>(null);
-  const begin = useMutation(api.reality.begin);
-  const finish = useMutation(api.reality.finish);
-  const setPadState = useMutation(api.reality.setPadState);
-  const abandon = useMutation(api.reality.abandon);
-  const [error, setError] = useState<string | null>(null);
-  const pads = useAlivePads(room.pads).slice(0, MAX_PLAYERS);
-  const { code } = room;
+  const max = MAX_PLAYERS[room.game];
+  const pads = useAlivePads(room.pads).slice(0, max);
+  const names = laneNames(pads);
   useWakeLock(true);
-
-  // Any round from before this screen opened is gone.
-  useEffect(() => {
-    void abandon({ code }).catch(() => undefined);
-  }, [abandon, code]);
 
   const count = pads.length;
   const lastCount = useRef(count);
@@ -90,7 +82,30 @@ export function RealityScreen({ room, controllerUrl }: { room: Room; controllerU
     lastCount.current = count;
   }, [count]);
 
-  const names = laneNames(pads);
+  const Game = room.game === "bowling" ? BowlingScreen : DinoScreen;
+  return (
+    <div className="flex flex-col gap-6">
+      <Game room={room} pads={pads} names={names} />
+      {count < max ? <PairPhone code={room.code} url={controllerUrl} first={count === 0} max={max} /> : null}
+    </div>
+  );
+}
+
+function DinoScreen({ room, pads, names }: { room: Room; pads: Pad[]; names: string[] }) {
+  const game = useRef<DinoGameHandle>(null);
+  const begin = useMutation(api.reality.begin);
+  const finish = useMutation(api.reality.finish);
+  const setPadState = useMutation(api.reality.setPadState);
+  const abandon = useMutation(api.reality.abandon);
+  const [error, setError] = useState<string | null>(null);
+  const { code } = room;
+  const count = pads.length;
+
+  // Any round from before this screen opened is gone.
+  useEffect(() => {
+    void abandon({ code }).catch(() => undefined);
+  }, [abandon, code]);
+
   const players: Player[] =
     count > 0
       ? pads.map((pad, i) => ({ id: pad.id, name: names[i], color: pad.color, best: pad.best }))
@@ -106,7 +121,7 @@ export function RealityScreen({ room, controllerUrl }: { room: Room; controllerU
     void setPadState({ code, padId, state }).catch(() => undefined);
 
   return (
-    <div className="flex flex-col gap-6">
+    <>
       <DinoGame
         ref={game}
         players={players}
@@ -137,7 +152,7 @@ export function RealityScreen({ room, controllerUrl }: { room: Room; controllerU
         <div className="flex flex-col gap-3">
           <ul aria-label="Players" className="grid gap-3 sm:grid-cols-3">
             {pads.map((pad, i) => (
-              <PlayerCard
+              <DinoCard
                 key={pad.id}
                 code={code}
                 pad={pad}
@@ -154,8 +169,7 @@ export function RealityScreen({ room, controllerUrl }: { room: Room; controllerU
           ) : null}
         </div>
       ) : null}
-      {count < MAX_PLAYERS ? <PairPhone code={code} url={controllerUrl} first={count === 0} /> : null}
-    </div>
+    </>
   );
 }
 
@@ -166,7 +180,7 @@ const STATE_TEXT: Record<Pad["state"], string> = {
   out: "Out",
 };
 
-function PlayerCard({ code, pad, name, alone, onJump }: {
+function DinoCard({ code, pad, name, alone, onJump }: {
   code: string;
   pad: Pad;
   name: string;
@@ -175,22 +189,21 @@ function PlayerCard({ code, pad, name, alone, onJump }: {
 }) {
   const direct = usePadJumps(code, pad, onJump);
   return (
-    <li className="anim-sink flex items-center gap-4 rounded-2xl bg-card px-4 py-3 shadow-[inset_0_0_0_1px_var(--border)]">
-      <PixelSprite name={pad.state === "out" ? "crashed" : "stand"} color={pad.color} className="w-11 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-bold">{name}</p>
-        <p className="flex items-center gap-1 text-sm text-muted-foreground">
-          {pad.state === "ready" ? <Check className="size-4 text-(--eq-green)" aria-hidden /> : null}
-          {alone && pad.state === "idle" ? "Connected" : STATE_TEXT[pad.state]}
-          {!alone || pad.wins > 0 ? ` · ${pad.wins} ${pad.wins === 1 ? "win" : "wins"}` : ""}
-        </p>
-        {direct ? null : <p className="text-sm text-muted-foreground">Through the server, may lag</p>}
-      </div>
-    </li>
+    <PlayerCard
+      name={name}
+      art={<PixelSprite name={pad.state === "out" ? "crashed" : "stand"} color={pad.color} className="w-11 shrink-0" />}
+    >
+      <p className="flex items-center gap-1 text-sm text-muted-foreground">
+        {pad.state === "ready" ? <Check className="size-4 text-(--eq-green)" aria-hidden /> : null}
+        {alone && pad.state === "idle" ? "Connected" : STATE_TEXT[pad.state]}
+        {!alone || pad.wins > 0 ? ` · ${pad.wins} ${pad.wins === 1 ? "win" : "wins"}` : ""}
+      </p>
+      {direct ? null : <p className="text-sm text-muted-foreground">Through the server, may lag</p>}
+    </PlayerCard>
   );
 }
 
-function PairPhone({ code, url, first }: { code: string; url: string; first: boolean }) {
+function PairPhone({ code, url, first, max }: { code: string; url: string; first: boolean; max: number }) {
   const [copied, setCopied] = useState(false);
   return (
     <section
@@ -202,8 +215,7 @@ function PairPhone({ code, url, first }: { code: string; url: string; first: boo
         <h2 className="text-2xl font-extrabold tracking-tight">{first ? "Make your phone the controller" : "Add another player"}</h2>
         <p className="max-w-prose text-muted-foreground">
           Scan this with your phone&apos;s camera and sign in, with this account or any other. Or open Reality on your
-          phone and enter <strong className="tracking-[0.12em] text-foreground">{code}</strong>. Up to {MAX_PLAYERS}{" "}
-          people can play at once, each with a phone.
+          phone and enter <strong className="tracking-[0.12em] text-foreground">{code}</strong>. Up to {max} people can play at once, each with a phone.
         </p>
         <Button
           variant="outline"

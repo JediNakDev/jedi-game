@@ -1,22 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useConvex, useMutation } from "convex/react";
-import { MonitorPlay, Smartphone, X } from "lucide-react";
+import { MonitorPlay, Smartphone } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
-import { DINO_COLORS, MAX_PLAYERS, PAD_BEAT_MS, type DinoColor } from "../../../convex/lib/reality";
+import { PLAYER_COLORS, MAX_PLAYERS, type PlayerColor } from "../../../convex/lib/reality";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { errorText } from "@/lib/errors";
-import { JumpDetector, type Sensitivity, type Vector } from "@/lib/jump-detector";
-import { holdMusic } from "@/lib/music";
+import { JumpDetector, type Sensitivity } from "@/lib/jump-detector";
 import { openPadLink, randomId, type PadLink } from "@/lib/pad-link";
 import { play } from "@/lib/sound";
-import { useWakeLock } from "@/lib/wake-lock";
 import { cn } from "@/lib/utils";
+import { BowlingBall } from "./bowling-art";
+import { BowlingController } from "./bowling-pad";
+import { ControllerShell } from "./controller-shell";
+import { REALITY_GAMES } from "./games";
+import { resultText } from "./result-text";
 import type { Room } from "./screen";
 import { PixelSprite } from "./sprites";
 import { useAlivePads } from "./use-alive-pads";
+import { askForMotion, useMotion } from "./use-motion";
 
 const SENSITIVITIES: { value: Sensitivity; label: string }[] = [
   { value: "low", label: "Low" },
@@ -69,61 +73,25 @@ function readPadId() {
 }
 
 /** The color this phone picked last time. */
-function readColor(): DinoColor | null {
+function readColor(): PlayerColor | null {
   try {
     const saved = localStorage.getItem(COLOR_KEY);
-    return DINO_COLORS.find((c) => c === saved) ?? null;
+    return PLAYER_COLORS.find((c) => c === saved) ?? null;
   } catch {
     return null;
   }
 }
 
-/** No reading by then means there's no sensor, or the browser keeps it from the page. */
-const SENSOR_WAIT_MS = 2000;
 /** Failed tries at a direct connection in a row before settling for the server. */
 const MAX_LINK_FAILURES = 4;
 const LINK_RETRY_MS = 1000;
 
-/** iPhones only share motion after the player says yes, and only ask from a tap. */
-async function askForMotion() {
-  const sensor = typeof DeviceMotionEvent === "undefined" ? null : DeviceMotionEvent;
-  const ask = (sensor as { requestPermission?: () => Promise<string> } | null)?.requestPermission;
-  if (!ask) return;
-  try {
-    await ask.call(sensor);
-  } catch {
-    // Refused. No readings will arrive, and the controller offers tapping instead.
-  }
-}
-
-const vector = (v: DeviceMotionEventAcceleration | null): Vector | null =>
-  v && v.x !== null && v.y !== null && v.z !== null ? { x: v.x, y: v.y, z: v.z } : null;
-
 /** Calls `onJump` when the phone is lifted. Returns whether its sensor works, or null before that's known. */
 function useMotionJumps(sensitivity: Sensitivity, onJump: () => void) {
-  const [works, setWorks] = useState<boolean | null>(null);
-  const jumped = useEffectEvent(onJump);
-  useEffect(() => {
-    const detector = new JumpDetector(sensitivity);
-    let heard = false;
-    const timer = setTimeout(() => setWorks(false), SENSOR_WAIT_MS);
-    const listener = (e: DeviceMotionEvent) => {
-      const total = vector(e.accelerationIncludingGravity);
-      if (!total) return;
-      if (!heard) {
-        heard = true;
-        clearTimeout(timer);
-        setWorks(true);
-      }
-      if (detector.add({ at: e.timeStamp, total, linear: vector(e.acceleration) })) jumped();
-    };
-    window.addEventListener("devicemotion", listener);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("devicemotion", listener);
-    };
-  }, [sensitivity]);
-  return works;
+  const detector = useMemo(() => new JumpDetector(sensitivity), [sensitivity]);
+  return useMotion((sample) => {
+    if (detector.add(sample)) onJump();
+  });
 }
 
 /** Keeps a direct connection to the screen, and sends jumps by it or by the server. */
@@ -185,9 +153,9 @@ export function RealityPad({ room, onLeave, onShowHere }: {
   const [error, setError] = useState<string | null>(null);
   const paired = room.pads.some((pad) => pad.id === padId);
   const others = useAlivePads(room.pads).filter((pad) => pad.id !== padId);
-  const ownerOf = (color: DinoColor) => others.find((pad) => pad.color === color)?.name;
-  const color = picked && !ownerOf(picked) ? picked : DINO_COLORS.find((c) => !ownerOf(c))!;
-  const full = others.length >= MAX_PLAYERS;
+  const ownerOf = (color: PlayerColor) => others.find((pad) => pad.color === color)?.name;
+  const color = picked && !ownerOf(picked) ? picked : PLAYER_COLORS.find((c) => !ownerOf(c))!;
+  const full = others.length >= MAX_PLAYERS[room.game];
 
   async function connect() {
     setError(null);
@@ -204,6 +172,8 @@ export function RealityPad({ room, onLeave, onShowHere }: {
     setPending(false);
   }
 
+  const { pick, how } = REALITY_GAMES[room.game];
+  const Controller = room.game === "bowling" ? BowlingController : DinoController;
   if (wanted && paired) {
     return (
       <Controller
@@ -226,11 +196,11 @@ export function RealityPad({ room, onLeave, onShowHere }: {
         <p className="text-lg text-muted-foreground">
           {wanted
             ? "This phone was away too long. Join again to keep playing."
-            : "Pick your dino, then lift your phone quickly to make it jump. Jumping yourself works too."}
+            : how}
         </p>
       </div>
-      <div role="radiogroup" aria-label="Dino color" className="grid w-full grid-cols-3 gap-2 sm:gap-3">
-        {DINO_COLORS.map((c) => {
+      <div role="radiogroup" aria-label={pick} className="grid w-full grid-cols-3 gap-2 sm:gap-3">
+        {PLAYER_COLORS.map((c) => {
           const owner = ownerOf(c);
           return (
             <button
@@ -257,12 +227,9 @@ export function RealityPad({ room, onLeave, onShowHere }: {
                 owner && "opacity-45",
               )}
             >
-              <PixelSprite
-                key={c === color ? "picked" : "not"}
-                name="stand"
-                color={c}
-                className={cn("w-12", c === color && "anim-pop")}
-              />
+              <span key={c === color ? "picked" : "not"} className={cn("w-12", c === color && "anim-pop")}>
+                {room.game === "bowling" ? <BowlingBall color={c} /> : <PixelSprite name="stand" color={c} />}
+              </span>
               <span className={cn("max-w-full truncate text-sm font-medium", !owner && "capitalize")}>{owner ?? c}</span>
             </button>
           );
@@ -286,7 +253,7 @@ export function RealityPad({ room, onLeave, onShowHere }: {
       </div>
       {full ? (
         <p className="text-muted-foreground">
-          This screen already has {MAX_PLAYERS} players. You can join when someone leaves.
+          This screen already has {MAX_PLAYERS[room.game]} players. You can join when someone leaves.
         </p>
       ) : null}
       {error ? (
@@ -297,8 +264,6 @@ export function RealityPad({ room, onLeave, onShowHere }: {
     </div>
   );
 }
-
-const PLACES = ["", "1st", "2nd", "3rd"];
 
 /** What the phone says, given the round and this player's part in it. */
 function controllerText(room: Room, padId: string, verb: string) {
@@ -311,19 +276,13 @@ function controllerText(room: Room, padId: string, verb: string) {
   }
   if (state === "ready") return { title: "You're ready", hint: "Waiting for the others." };
 
-  const mine = room.phase === "over" ? room.results.find((r) => r.padId === padId) : undefined;
-  if (!mine) return { title: "Ready to run?", hint: `Watch the screen and ${verb.toLowerCase()} to start.` };
-  const best = mine.newBest ? "That's a new best. " : "";
-  const again = `${best}${verb} to go again.`;
-  if (room.results.length === 1) return { title: `Crashed at ${mine.score}`, hint: again };
-  const tied = room.results.filter((r) => r.place === mine.place).length > 1;
-  const title = tied ? `Tied for ${PLACES[mine.place]}` : mine.place === 1 ? "You won!" : `${PLACES[mine.place]} place`;
-  return { title, hint: `You scored ${mine.score}. ${again}` };
+  const result = room.phase === "over" ? resultText(room, padId) : null;
+  if (!result) return { title: "Ready to run?", hint: `Watch the screen and ${verb.toLowerCase()} to start.` };
+  return { title: result.title, hint: `${result.hint} ${verb} to go again.` };
 }
 
-/** The controller itself, over the whole page so a flying phone can't press anything else. */
-function Controller({ room, padId, onDisconnect }: { room: Room; padId: string; onDisconnect: () => void }) {
-  const beat = useMutation(api.reality.beat);
+/** Dino Run's controller: lift the phone to jump. */
+function DinoController({ room, padId, onDisconnect }: { room: Room; padId: string; onDisconnect: () => void }) {
   const sensitivity = useSyncExternalStore(subscribeSensitivity, readSensitivity, () => "medium" as const);
   const [hops, setHops] = useState(0);
   const send = useSendJump(room, padId);
@@ -335,50 +294,12 @@ function Controller({ room, padId, onDisconnect }: { room: Room; padId: string; 
     navigator.vibrate?.(25);
   }
   const works = useMotionJumps(sensitivity, jump);
-  useWakeLock(true);
-  useEffect(() => holdMusic(), []);
-
-  useEffect(() => {
-    const report = () => {
-      if (document.visibilityState === "visible") void beat({ code, padId }).catch(() => undefined);
-    };
-    const timer = setInterval(report, PAD_BEAT_MS);
-    document.addEventListener("visibilitychange", report);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", report);
-    };
-  }, [beat, code, padId]);
-
-  // The page behind must not scroll under a tapping thumb.
-  useEffect(() => {
-    const { overflow } = document.body.style;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = overflow;
-    };
-  }, []);
-
   const verb = works === false ? "Tap" : "Lift";
   const { title, hint } = controllerText(room, padId, verb);
   const { color, state } = room.pads.find((pad) => pad.id === padId)!;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Controller"
-      className="fixed inset-0 z-40 flex flex-col bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] select-none"
-    >
-      <div className="flex items-center justify-between gap-3 px-4 pt-4">
-        <p className="font-bold">
-          Room <span className="tracking-[0.08em]">{code}</span>
-        </p>
-        <Button variant="outline" size="lg" onClick={onDisconnect}>
-          <X />
-          Disconnect
-        </Button>
-      </div>
+    <ControllerShell code={code} padId={padId} onDisconnect={onDisconnect}>
       <button
         type="button"
         autoFocus
@@ -429,6 +350,6 @@ function Controller({ room, padId, onDisconnect }: { room: Room; padId: string; 
           </>
         )}
       </div>
-    </div>
+    </ControllerShell>
   );
 }

@@ -35,12 +35,15 @@ Convex project.
   feedback, but every rule is enforced in a mutation. Never send a player
   anything they shouldn't see yet (secrets, unmarked guesses).
 - **Rules are shared code.** Each game's rules live in `convex/lib/<game>.ts`
-  (`eqGuess.ts`, `chess.ts`, `wordGuess.ts`, `dinoRun.ts`) so the server and browser agree. Room codes come
+  (`eqGuess.ts`, `chess.ts`, `wordGuess.ts`, `dinoRun.ts`, `bowling.ts`) so the server and browser agree. Room codes come
   from `convex/lib/rooms.ts`; room UI from `waiting-room.tsx`, `game-bar.tsx`
   and `room-loader.tsx`.
 - **Dino Run must replay the same everywhere.** The server recomputes each
   score from the seed and jump ticks, so `convex/lib/dinoRun.ts` can't use
   `Math.random`, `Math.sin` and the like, or anything outside the run.
+- **Bowling's physics must also match everywhere.** The server works out each
+  throw and the screen replays it, so `convex/lib/bowling.ts` sticks to plain
+  arithmetic and `Math.sqrt`, `abs`, `min` and `max`.
 - **Finished matches write history.** Call `recordResults` (or `recordResult`
   per player when there's more than win, draw or loss) from `convex/history.ts` with a row in the game's own history table. See
   "Match history" in CONTEXT.md.

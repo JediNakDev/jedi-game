@@ -9,6 +9,7 @@ import { EquationCells } from "@/components/eq-guess/equation-cells";
 import { MiniBoard } from "@/components/chess/board";
 import { END_TEXT } from "@/components/chess/room";
 import { clockText, variantByKey } from "@/components/chess/variants";
+import { BowlingBall } from "@/components/reality/bowling-art";
 import { REALITY_GAMES } from "@/components/reality/games";
 import { PixelSprite } from "@/components/reality/sprites";
 import { TileRow } from "@/components/word-guess/tiles";
@@ -212,14 +213,18 @@ function RealitySummary({ d }: { d: RealityDetail }) {
   const time = seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
   return (
     <div className="flex items-center gap-4">
-      <PixelSprite name="stand" className="w-14 shrink-0" />
+      {d.game === "bowling" ? (
+        <BowlingBall color="teal" className="w-14 shrink-0" />
+      ) : (
+        <PixelSprite name="stand" className="w-14 shrink-0" />
+      )}
       <div className="flex flex-col gap-1">
         <p className="text-muted-foreground">
           Scored <strong className="text-foreground tabular-nums">{d.score}</strong> in {REALITY_GAMES[d.game].name}
-          {d.rivals.length > 0 ? `, against ${d.rivals.map((r) => `${r.name} (${r.score})`).join(" and ")}` : ""}.
+          {d.rivals.length > 0 ? `, against ${d.rivals.map((r) => `${r.name} (${r.score})`).join(", ")}` : ""}.
         </p>
         <p className="text-sm text-muted-foreground">
-          {plural(d.jumps, "jump")} · {time} · {d.byPhone ? "With a phone" : "With the keyboard"}
+          {d.jumps !== null ? plural(d.jumps, "jump") : `${plural(d.strikes ?? 0, "strike")}, ${plural(d.spares ?? 0, "spare")}`} · {time} · {d.byPhone ? "With a phone" : "With the keyboard"}
           {d.newBest && d.rivals.length > 0 ? " · New best" : ""}
         </p>
       </div>

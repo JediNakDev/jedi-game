@@ -6,7 +6,7 @@ import { TICKS_PER_SECOND, replay, scoreOf } from "./lib/dinoRun";
 import { MAX_PLAYERS, PAD_TIMEOUT_MS } from "./lib/reality";
 import { isRoomCode, newRoomCode } from "./lib/rooms";
 import { recordResult } from "./history";
-import { vDinoColor, vPadState, vRealityGame } from "./schema";
+import { vPlayerColor, vPadState, vRealityGame } from "./schema";
 import { displayName } from "./users";
 
 const realityCatalog = { slug: "reality", name: "Reality", historyTable: "realityHistory" } as const;
@@ -18,7 +18,7 @@ const MAX_SDP_LENGTH = 20_000;
 
 const vSignal = v.object({ id: v.string(), sdp: v.string() });
 
-async function requireUser(ctx: QueryCtx) {
+export async function requireUser(ctx: QueryCtx) {
   const userId = await getAuthUserId(ctx);
   if (userId === null) throw new ConvexError("Sign in to play.");
   return userId as Id<"users">;
@@ -31,14 +31,14 @@ async function findRoom(ctx: QueryCtx, code: string) {
     .unique();
 }
 
-async function roomByCode(ctx: QueryCtx, code: string) {
+export async function roomByCode(ctx: QueryCtx, code: string) {
   const room = await findRoom(ctx, code);
   if (room === null) throw new ConvexError("No game with that code.");
   return room;
 }
 
 /** The room, for its creator's screen only. */
-async function roomForScreen(ctx: QueryCtx, code: string) {
+export async function roomForScreen(ctx: QueryCtx, code: string) {
   const userId = await requireUser(ctx);
   const room = await roomByCode(ctx, code);
   if (room.hostId !== userId) throw new ConvexError("Only the player who made the room can run it.");
@@ -52,7 +52,7 @@ async function findPad(ctx: QueryCtx, roomId: Id<"realityRooms">, padId: string)
     .unique();
 }
 
-async function padsIn(ctx: QueryCtx, roomId: Id<"realityRooms">) {
+export async function padsIn(ctx: QueryCtx, roomId: Id<"realityRooms">) {
   return await ctx.db
     .query("realityPads")
     .withIndex("by_room", (q) => q.eq("roomId", roomId))
@@ -60,7 +60,7 @@ async function padsIn(ctx: QueryCtx, roomId: Id<"realityRooms">) {
 }
 
 /** The caller's own phone in the room, or null if it's no longer paired. */
-async function myPad(ctx: QueryCtx, code: string, padId: string) {
+export async function myPad(ctx: QueryCtx, code: string, padId: string) {
   const userId = await requireUser(ctx);
   const room = await roomByCode(ctx, code);
   const pad = await findPad(ctx, room._id, padId);
@@ -69,6 +69,15 @@ async function myPad(ctx: QueryCtx, code: string, padId: string) {
 
 function checkSignal(signal: { sdp: string }) {
   if (signal.sdp.length > MAX_SDP_LENGTH) throw new ConvexError("That connection request is too long.");
+}
+
+const MAX_DINOS = MAX_PLAYERS["dino-run"];
+
+/** The room, for a screen playing Dino Run. Bowling rooms have their own rules, in bowling.ts. */
+async function roomForDino(ctx: QueryCtx, code: string) {
+  const room = await roomForScreen(ctx, code);
+  if (room.game !== "dino-run") throw new ConvexError("This room is for another game.");
+  return room;
 }
 
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
@@ -107,7 +116,7 @@ export const create = mutation({
 
 /** Pairs a phone with the room as a player. Phones that have gone quiet lose their place. */
 export const pair = mutation({
-  args: { code: v.string(), padId: v.string(), color: vDinoColor },
+  args: { code: v.string(), padId: v.string(), color: vPlayerColor },
   returns: v.null(),
   handler: async (ctx, { code, padId, color }) => {
     const userId = await requireUser(ctx);
@@ -121,8 +130,8 @@ export const pair = mutation({
       else await ctx.db.delete(pad._id);
     }
     if (mine && mine.userId !== userId) throw new ConvexError("Couldn't pair this phone. Reload the page and try again.");
-    if (others.length >= MAX_PLAYERS) {
-      throw new ConvexError(`This screen already has ${MAX_PLAYERS} players. If someone just left, try again in a few seconds.`);
+    if (others.length >= MAX_PLAYERS[room.game]) {
+      throw new ConvexError(`This screen already has ${MAX_PLAYERS[room.game]} players. If someone just left, try again in a few seconds.`);
     }
     const rival = others.find((pad) => pad.color === color);
     if (rival) throw new ConvexError(`${await displayName(ctx, rival.userId)} already has that color. Pick another.`);
@@ -241,9 +250,9 @@ export const begin = mutation({
   args: { code: v.string(), run: v.number(), padIds: v.array(v.string()) },
   returns: v.null(),
   handler: async (ctx, { code, run, padIds }) => {
-    const room = await roomForScreen(ctx, code);
+    const room = await roomForDino(ctx, code);
     if (room.run !== run) return null;
-    if (padIds.length > MAX_PLAYERS) throw new ConvexError(`Up to ${MAX_PLAYERS} players can run at once.`);
+    if (padIds.length > MAX_DINOS) throw new ConvexError(`Up to ${MAX_DINOS} players can run at once.`);
     const racers = [];
     for (const pad of await padsIn(ctx, room._id)) {
       const racing = padIds.includes(pad.padId);
@@ -268,13 +277,13 @@ export const finish = mutation({
   },
   returns: v.null(),
   handler: async (ctx, { code, run, runs }) => {
-    const room = await roomForScreen(ctx, code);
+    const room = await roomForDino(ctx, code);
     // Already finished, maybe from another tab showing the same room.
     if (room.run !== run) return null;
 
     const now = Date.now();
     const wrong = () => new ConvexError("That round doesn't add up, so it wasn't saved.");
-    if (runs.length < 1 || runs.length > MAX_PLAYERS || new Set(runs.map((r) => r.padId)).size !== runs.length) {
+    if (runs.length < 1 || runs.length > MAX_DINOS || new Set(runs.map((r) => r.padId)).size !== runs.length) {
       throw wrong();
     }
     const seats = runs.map(({ padId, jumpTicks, ticks }) => {
@@ -287,59 +296,75 @@ export const finish = mutation({
       const durationMs = (ticks / TICKS_PER_SECOND) * 1000;
       const played = durationMs > now - room.seedAt + CLOCK_SLACK_MS ? null : replay(room.seed, jumpTicks, ticks);
       if (userId === undefined || played === null) throw wrong();
-      return { padId, userId, played, durationMs, score: scoreOf(played), newBest: false };
+      return {
+        padId,
+        userId,
+        score: scoreOf(played),
+        rank: played.tick,
+        counts: played.cleared > 0,
+        durationMs,
+        detail: { jumps: played.jumps },
+      };
     });
-    const placeOf = (ticks: number) => 1 + seats.filter((s) => s.played.tick > ticks).length;
-
-    // A round where nobody cleared a cactus isn't worth a line in the history.
-    if (seats.some((s) => s.played.cleared > 0)) {
-      const userIds = [...new Set(seats.map((s) => s.userId))];
-      for (const userId of userIds) {
-        // One account on several phones gets one line, for its best run.
-        const seat = seats.filter((s) => s.userId === userId).reduce((a, b) => (b.played.tick > a.played.tick ? b : a));
-        const rivals = seats.filter((s) => s.userId !== userId);
-        const furthest = Math.max(0, ...rivals.map((r) => r.played.tick));
-        seat.newBest = seat.played.cleared > 0 && seat.score > (await bestScore(ctx, userId, room.game));
-        const detailId = await ctx.db.insert("realityHistory", {
-          roomId: room._id,
-          game: room.game,
-          userId,
-          score: seat.score,
-          newBest: seat.newBest,
-          jumps: seat.played.jumps,
-          durationMs: seat.durationMs,
-          byPhone: seat.padId !== undefined,
-          rivals: rivals.length > 0 ? rivals.map((r) => ({ userId: r.userId, score: r.score })) : undefined,
-        });
-        const result =
-          rivals.length === 0
-            ? "played"
-            : seat.played.tick > furthest
-              ? "win"
-              : seat.played.tick === furthest
-                ? "draw"
-                : "loss";
-        await recordResult(ctx, realityCatalog, detailId, userId, result);
-      }
-    }
-
-    const results = seats.map(({ padId, userId, score, newBest, played }) => ({
-      padId,
-      userId,
-      score,
-      newBest,
-      place: placeOf(played.tick),
-    }));
-    const leaders = results.filter((r) => r.place === 1);
-    if (seats.length > 1 && leaders.length === 1) {
-      const pad = await findPad(ctx, room._id, leaders[0].padId!);
-      if (pad) await ctx.db.patch(pad._id, { wins: pad.wins + 1 });
-    }
-    await setAllIdle(ctx, room._id);
-    await ctx.db.patch(room._id, { phase: "over", run: room.run + 1, seed: newSeed(), seedAt: now, results });
+    await finishRound(ctx, room, seats);
     return null;
   },
 });
+
+type Seat = {
+  padId?: string;
+  userId: Id<"users">;
+  score: number;
+  /** Higher places first. Equal ranks tie. */
+  rank: number;
+  /** Whether the score is worth keeping. A round where nobody's is goes unsaved. */
+  counts: boolean;
+  durationMs: number;
+  detail: Pick<Doc<"realityHistory">, "jumps" | "strikes" | "spares">;
+};
+
+/** Ends a room's round: places everyone, saves their history, and deals the next round. */
+export async function finishRound(ctx: MutationCtx, room: Doc<"realityRooms">, seats: Seat[]) {
+  const newBests = new Set<Seat>();
+  if (seats.some((s) => s.counts)) {
+    for (const userId of new Set(seats.map((s) => s.userId))) {
+      // One account on several phones gets one line, for its best run.
+      const seat = seats.filter((s) => s.userId === userId).reduce((a, b) => (b.rank > a.rank ? b : a));
+      const rivals = seats.filter((s) => s.userId !== userId);
+      const top = Math.max(-1, ...rivals.map((r) => r.rank));
+      const newBest = seat.counts && seat.score > (await bestScore(ctx, userId, room.game));
+      if (newBest) newBests.add(seat);
+      const detailId = await ctx.db.insert("realityHistory", {
+        roomId: room._id,
+        game: room.game,
+        userId,
+        score: seat.score,
+        newBest,
+        ...seat.detail,
+        durationMs: seat.durationMs,
+        byPhone: seat.padId !== undefined,
+        rivals: rivals.length > 0 ? rivals.map((r) => ({ userId: r.userId, score: r.score })) : undefined,
+      });
+      const result = rivals.length === 0 ? "played" : seat.rank > top ? "win" : seat.rank === top ? "draw" : "loss";
+      await recordResult(ctx, realityCatalog, detailId, userId, result);
+    }
+  }
+
+  const results = seats.map((seat) => ({
+    padId: seat.padId,
+    userId: seat.userId,
+    score: seat.score,
+    newBest: newBests.has(seat),
+    place: 1 + seats.filter((s) => s.rank > seat.rank).length,
+  }));
+  const leaders = results.filter((r) => r.place === 1);
+  if (seats.length > 1 && leaders.length === 1 && leaders[0].padId !== undefined) {
+    const pad = await findPad(ctx, room._id, leaders[0].padId);
+    if (pad) await ctx.db.patch(pad._id, { wins: pad.wins + 1 });
+  }
+  await setAllIdle(ctx, room._id);
+  await ctx.db.patch(room._id, { phase: "over", run: room.run + 1, seed: newSeed(), seedAt: Date.now(), results });
+}
 
 /** The room. Handshakes only go to the device's own account: they hold network addresses. */
 export const get = query({
@@ -368,7 +393,7 @@ export const get = query({
         v.object({
           id: v.string(),
           name: v.string(),
-          color: vDinoColor,
+          color: vPlayerColor,
           state: vPadState,
           wins: v.number(),
           best: v.number(),

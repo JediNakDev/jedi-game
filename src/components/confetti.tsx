@@ -18,7 +18,7 @@ export function Confetti({ pieces = 90 }: { pieces?: number }) {
     })),
   );
   return (
-    <div aria-hidden>
+    <div aria-hidden className="absolute">
       {bits.map((style, i) => (
         <span key={i} className="confetti-piece" style={style as CSSProperties} />
       ))}

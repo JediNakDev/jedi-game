@@ -5,6 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BowlingBall, BowlingPin } from "./bowling-art";
 import { REALITY_GAMES, type RealityGame } from "./games";
 import { PixelSprite } from "./sprites";
 
@@ -13,10 +14,20 @@ const delay = (ms: number) => ({ "--delay": `${ms}ms` }) as CSSProperties;
 /** What each cartridge shows on its label. */
 const ART: Record<RealityGame, React.ReactNode> = {
   "dino-run": (
-    <div className="flex h-36 items-end gap-8 border-b-2 border-muted-foreground px-4 sm:h-40">
+    <div className="flex h-36 items-end gap-4 border-b-2 min-[360px]:gap-8 border-muted-foreground px-4 sm:h-40">
       <PixelSprite name="stand" className="mb-10 w-20" />
       <PixelSprite name="small" className="w-8" />
       <PixelSprite name="tall" className="ml-auto w-12" />
+    </div>
+  ),
+  bowling: (
+    <div className="flex h-36 items-end justify-between gap-4 border-b-2 border-muted-foreground px-4 sm:h-40">
+      <BowlingBall color="teal" className="mb-1 w-20 shrink-0" />
+      <div className="mb-1 flex min-w-0">
+        {[0, 1, 2, 3].map((i) => (
+          <BowlingPin key={i} className="w-11 min-w-0 shrink sm:w-12" />
+        ))}
+      </div>
     </div>
   ),
 };
@@ -41,9 +52,9 @@ export function RealityShelf({
   return (
     <div className="flex flex-col gap-8">
       <p className="anim-rise max-w-prose text-lg text-muted-foreground">
-        Games you play by moving. Open one on a computer, then use your phone as the controller. Up to three people can play on one screen.
+        Games you play by moving. Open one on a computer, then use your phone as the controller. Friends can join on the same screen with theirs.
       </p>
-      <div className="grid items-start gap-x-5 gap-y-7 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-x-5 gap-y-7 sm:grid-cols-2">
         <ul className="flex flex-col gap-7">
           {(Object.keys(REALITY_GAMES) as RealityGame[]).map((key, i) => {
             const game = REALITY_GAMES[key];

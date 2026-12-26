@@ -110,7 +110,9 @@ async function realityDetail(ctx: QueryCtx, match: Doc<"realityHistory">) {
     game: match.game,
     score: match.score,
     newBest: match.newBest,
-    jumps: match.jumps,
+    jumps: match.jumps ?? null,
+    strikes: match.strikes ?? null,
+    spares: match.spares ?? null,
     durationMs: match.durationMs,
     byPhone: match.byPhone,
     rivals: await Promise.all(

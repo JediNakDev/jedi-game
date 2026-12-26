@@ -22,7 +22,10 @@ export type Sound =
   | "draw"
   | "jump"
   | "crash"
-  | "milestone";
+  | "milestone"
+  | "roll"
+  | "pin"
+  | "strike";
 
 const STORAGE_KEY = "sound";
 const CHANGE_EVENT = "soundchange";
@@ -143,6 +146,19 @@ const recipes: Record<Sound, (ac: AudioContext, at: number) => void> = {
   milestone: (ac, at) => {
     note(ac, 988, { at, length: 0.08, type: "triangle", volume: 0.12 });
     note(ac, 1319, { at: at + 0.08, length: 0.18, type: "triangle", volume: 0.12 });
+  },
+  roll: (ac, at) => {
+    knock(ac, at, { freq: 300, volume: 0.7 });
+    knock(ac, at + 0.05, { freq: 110, volume: 0.9, length: 1.6 });
+  },
+  pin: (ac, at) => {
+    knock(ac, at, { freq: 1500 + Math.random() * 900, volume: 0.6, length: 0.09 });
+    note(ac, 420 + Math.random() * 160, { at, length: 0.06, type: "triangle", volume: 0.08 });
+  },
+  strike: (ac, at) => {
+    [659, 784, 988, 1319].forEach((f, i) =>
+      note(ac, f, { at: at + i * 0.07, length: i === 3 ? 0.35 : 0.12, type: "triangle", volume: 0.15 }),
+    );
   },
   lose: (ac, at) => {
     [392, 349, 311, 262].forEach((f, i) =>

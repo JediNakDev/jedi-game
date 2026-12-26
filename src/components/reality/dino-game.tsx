@@ -10,7 +10,7 @@ import {
   step,
   type Run,
 } from "../../../convex/lib/dinoRun";
-import type { DinoColor } from "../../../convex/lib/reality";
+import type { PlayerColor } from "../../../convex/lib/reality";
 import { Confetti } from "@/components/confetti";
 import { play } from "@/lib/sound";
 import { SPRITES, inkVariable, spritePaths, type SpriteName } from "./sprites";
@@ -54,7 +54,7 @@ export type Player = {
   /** The player's phone, or null for the screen's own keyboard. */
   id: string | null;
   name: string;
-  color: DinoColor;
+  color: PlayerColor;
   best: number;
 };
 export type FinishedRun = { padId?: string; jumpTicks: number[]; ticks: number };
@@ -74,7 +74,7 @@ type Phase = "ready" | "countdown" | "running" | "over";
 const paths = new Map<SpriteName, [Parameters<typeof inkVariable>[0], Path2D][]>();
 type Paint = { g: CanvasRenderingContext2D; css: (variable: string) => string; font: string };
 
-function drawSprite({ g, css }: Paint, name: SpriteName, color: DinoColor, x: number, y: number, w: number) {
+function drawSprite({ g, css }: Paint, name: SpriteName, color: PlayerColor, x: number, y: number, w: number) {
   if (!paths.has(name)) paths.set(name, spritePaths(name).map(([ink, d]) => [ink, new Path2D(d)]));
   const scale = w / SPRITES[name][0].length;
   g.save();
@@ -148,7 +148,7 @@ function drawLane(
     // Right of the dino, which jumps up to the top of its lane.
     const left = DINO.x + DINO.w + 20;
     g.textAlign = "left";
-    g.fillStyle = css(`--dino-${player.color}`);
+    g.fillStyle = css(`--player-${player.color}`);
     g.fillRect(left, top + 1, 12, 12);
     g.fillStyle = css("--foreground");
     g.fillText(player.name, left + 20, top, width > 600 ? 320 : width - left - 40 - scoreWidth);

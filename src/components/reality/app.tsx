@@ -50,7 +50,7 @@ export function RealityApp() {
   async function openGame(game: RealityGame) {
     const to = newRoomCode();
     setError(null);
-    setPending("Setting up the desert");
+    setPending(REALITY_GAMES[game].loading);
     play("submit");
     go(`${to}/screen`);
     try {
@@ -69,7 +69,7 @@ export function RealityApp() {
   return (
     <div className="flex flex-col gap-8">
       <GameBar title="Reality" onHome={() => go(null)} crumb={room ? REALITY_GAMES[room.game].name : undefined}>
-        <RulesButton />
+        <RulesButton game={room?.game} />
       </GameBar>
 
       {pending ? (

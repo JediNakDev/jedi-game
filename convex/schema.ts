@@ -16,9 +16,9 @@ export const vChessEnd = v.union(
 export const vWordMode = v.union(v.literal("daily"), v.literal("practice"));
 
 /** The games on the Reality shelf. */
-export const vRealityGame = v.union(v.literal("dino-run"));
+export const vRealityGame = v.union(v.literal("dino-run"), v.literal("bowling"));
 
-export const vDinoColor = v.union(
+export const vPlayerColor = v.union(
   v.literal("purple"),
   v.literal("blue"),
   v.literal("teal"),
@@ -128,7 +128,10 @@ export default defineSchema({
     score: v.number(),
     // It beat every earlier run by this player.
     newBest: v.boolean(),
-    jumps: v.number(),
+    // Dino Run counts jumps, Bowling strikes and spares.
+    jumps: v.optional(v.number()),
+    strikes: v.optional(v.number()),
+    spares: v.optional(v.number()),
     durationMs: v.number(),
     // Played with a phone rather than the keyboard.
     byPhone: v.boolean(),
@@ -174,7 +177,7 @@ export default defineSchema({
     // Random per phone tab, so one account can hold several phones and the screen.
     padId: v.string(),
     userId: v.id("users"),
-    color: vDinoColor,
+    color: vPlayerColor,
     state: vPadState,
     // Rounds won since pairing.
     wins: v.number(),
@@ -187,6 +190,31 @@ export default defineSchema({
   })
     .index("by_room", ["roomId"])
     .index("by_room_pad", ["roomId", "padId"]),
+
+  // One player's side of a room's bowling game. Kept until the next game starts.
+  bowlingLanes: defineTable({
+    roomId: v.id("realityRooms"),
+    // Missing for the screen's own keyboard.
+    padId: v.optional(v.string()),
+    userId: v.id("users"),
+    color: vPlayerColor,
+    // Where the player is standing and aiming, for the screen to show.
+    stand: v.number(),
+    aim: v.number(),
+    throws: v.array(
+      v.object({
+        stand: v.number(),
+        aim: v.number(),
+        speed: v.number(),
+        spin: v.number(),
+        // The pins still up, one bit each, and how many this ball took.
+        left: v.number(),
+        down: v.number(),
+      }),
+    ),
+    // When the last throw has played out on the screen.
+    busyUntil: v.number(),
+  }).index("by_room_pad", ["roomId", "padId"]),
 
   // --- Word Guess ------------------------------------------------------------
 

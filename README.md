@@ -19,6 +19,8 @@ https://jedi-game.vercel.app.
   scan the code with your phone, and the phone becomes the controller. The
   first is Dino Run: lift the phone, or jump for real, to clear the cacti.
   Up to three people can race on one screen, each with their own color.
+  The second is Bowling: hold the ball on your phone, swing your arm and let go.
+  Up to five people bowl side by side.
 
 ## Features
 
