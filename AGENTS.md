@@ -41,8 +41,8 @@ Convex project.
 - **Dino Run must replay the same everywhere.** The server recomputes each
   score from the seed and jump ticks, so `convex/lib/dinoRun.ts` can't use
   `Math.random`, `Math.sin` and the like, or anything outside the run.
-- **Finished matches write history.** Call `recordResults` (or `recordScore`
-  for a solo score with no winner) from `convex/history.ts` with a row in the game's own history table. See
+- **Finished matches write history.** Call `recordResults` (or `recordResult`
+  per player when there's more than win, draw or loss) from `convex/history.ts` with a row in the game's own history table. See
   "Match history" in CONTEXT.md.
 - **Colors come from CSS variables** in `src/app/globals.css`. Support light
   and dark.

@@ -18,6 +18,20 @@ export const vWordMode = v.union(v.literal("daily"), v.literal("practice"));
 /** The games on the Reality shelf. */
 export const vRealityGame = v.union(v.literal("dino-run"));
 
+export const vDinoColor = v.union(
+  v.literal("purple"),
+  v.literal("blue"),
+  v.literal("teal"),
+  v.literal("lime"),
+  v.literal("yellow"),
+  v.literal("orange"),
+  v.literal("red"),
+  v.literal("pink"),
+  v.literal("gray"),
+);
+/** What a phone's player is doing: waiting, set for the next round, in this one, or out of it. */
+export const vPadState = v.union(v.literal("idle"), v.literal("ready"), v.literal("running"), v.literal("out"));
+
 export default defineSchema({
   users: defineTable({
     // Display name from Google. Password and guest users go by their username.
@@ -118,36 +132,61 @@ export default defineSchema({
     durationMs: v.number(),
     // Played with a phone rather than the keyboard.
     byPhone: v.boolean(),
+    // Everyone else in the round; missing for a run alone.
+    rivals: v.optional(v.array(v.object({ userId: v.id("users"), score: v.number() }))),
   }).index("by_user_game_score", ["userId", "game", "score"]),
 
   // --- Reality ----------------------------------------------------------------
 
-  // A screen showing a game, and the phone that controls it.
+  // A screen showing a game. Its players' phones are in realityPads.
   realityRooms: defineTable({
     code: v.string(),
     game: vRealityGame,
     // Whoever opened the room on the screen.
     hostId: v.id("users"),
     phase: v.union(v.literal("ready"), v.literal("running"), v.literal("over")),
-    // The run being played, or the next one. Bumped with a fresh seed after each.
+    // The round being played, or the next one. Bumped with a fresh seed after each.
     run: v.number(),
     seed: v.number(),
     seedAt: v.number(),
-    last: v.optional(v.object({ score: v.number(), newBest: v.boolean(), playerId: v.id("users") })),
-    pad: v.optional(
-      v.object({
-        // Random per phone page, so one account can be both screen and phone.
-        id: v.string(),
-        userId: v.id("users"),
-        seenAt: v.number(),
-        // Jumps relayed through the server while there's no direct connection.
-        jumps: v.number(),
-        // WebRTC handshake for the direct phone-to-screen connection.
-        offer: v.optional(v.object({ id: v.string(), sdp: v.string() })),
-        answer: v.optional(v.object({ id: v.string(), sdp: v.string() })),
-      }),
+    // Phones in the current round, kept here so a player who leaves still gets a result.
+    racers: v.optional(v.array(v.object({ padId: v.string(), userId: v.id("users") }))),
+    // How the last round went. No padId means the screen's own keyboard.
+    results: v.optional(
+      v.array(
+        v.object({
+          padId: v.optional(v.string()),
+          userId: v.id("users"),
+          score: v.number(),
+          newBest: v.boolean(),
+          place: v.number(),
+        }),
+      ),
     ),
+    // Unused. Rooms from before multiplayer kept their one phone and last score here.
+    pad: v.optional(v.any()),
+    last: v.optional(v.any()),
   }).index("by_code", ["code"]),
+
+  // A phone paired with a room. Each has its own row, so phones never wait on each other.
+  realityPads: defineTable({
+    roomId: v.id("realityRooms"),
+    // Random per phone tab, so one account can hold several phones and the screen.
+    padId: v.string(),
+    userId: v.id("users"),
+    color: vDinoColor,
+    state: vPadState,
+    // Rounds won since pairing.
+    wins: v.number(),
+    seenAt: v.number(),
+    // Jumps relayed through the server while there's no direct connection.
+    jumps: v.number(),
+    // WebRTC handshake for the direct phone-to-screen connection.
+    offer: v.optional(v.object({ id: v.string(), sdp: v.string() })),
+    answer: v.optional(v.object({ id: v.string(), sdp: v.string() })),
+  })
+    .index("by_room", ["roomId"])
+    .index("by_room_pad", ["roomId", "padId"]),
 
   // --- Word Guess ------------------------------------------------------------
 

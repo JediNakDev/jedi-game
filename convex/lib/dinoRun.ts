@@ -5,9 +5,6 @@
 // Math.floor and Math.imul.
 
 export const TICKS_PER_SECOND = 60;
-/** The ground line, in world units below the top of the view. */
-export const GROUND_Y = 236;
-export const VIEW_HEIGHT = 280;
 export const DINO = { x: 48, w: 44, h: 48 };
 /** Obstacles appear here, past the right edge of the widest view. */
 const SPAWN_X = 920;

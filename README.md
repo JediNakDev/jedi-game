@@ -18,6 +18,7 @@ https://jedi-game.vercel.app.
 - **Reality.** A shelf of games you play by moving. Open one on a computer,
   scan the code with your phone, and the phone becomes the controller. The
   first is Dino Run: lift the phone, or jump for real, to clear the cacti.
+  Up to three people can race on one screen, each with their own color.
 
 ## Features
 

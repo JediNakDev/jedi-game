@@ -4,7 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExtern
 import { useConvex, useMutation } from "convex/react";
 import { MonitorPlay, Smartphone, X } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
-import { PAD_BEAT_MS } from "../../../convex/lib/reality";
+import { DINO_COLORS, MAX_PLAYERS, PAD_BEAT_MS, type DinoColor } from "../../../convex/lib/reality";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { errorText } from "@/lib/errors";
@@ -13,8 +13,10 @@ import { holdMusic } from "@/lib/music";
 import { openPadLink, randomId, type PadLink } from "@/lib/pad-link";
 import { play } from "@/lib/sound";
 import { useWakeLock } from "@/lib/wake-lock";
+import { cn } from "@/lib/utils";
 import type { Room } from "./screen";
 import { PixelSprite } from "./sprites";
+import { useAlivePads } from "./use-alive-pads";
 
 const SENSITIVITIES: { value: Sensitivity; label: string }[] = [
   { value: "low", label: "Low" },
@@ -48,6 +50,32 @@ function saveSensitivity(value: Sensitivity) {
 function subscribeSensitivity(onChange: () => void) {
   window.addEventListener(SENSITIVITY_EVENT, onChange);
   return () => window.removeEventListener(SENSITIVITY_EVENT, onChange);
+}
+
+const PAD_ID_KEY = "reality-pad";
+const COLOR_KEY = "reality-color";
+
+/** This tab's id. It outlives a reload, so the phone gets its place back instead of a second dino. */
+function readPadId() {
+  try {
+    const saved = sessionStorage.getItem(PAD_ID_KEY);
+    if (saved) return saved;
+    const id = randomId();
+    sessionStorage.setItem(PAD_ID_KEY, id);
+    return id;
+  } catch {
+    return randomId();
+  }
+}
+
+/** The color this phone picked last time. */
+function readColor(): DinoColor | null {
+  try {
+    const saved = localStorage.getItem(COLOR_KEY);
+    return DINO_COLORS.find((c) => c === saved) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** No reading by then means there's no sensor, or the browser keeps it from the page. */
@@ -129,7 +157,7 @@ function useSendJump(room: Room, padId: string) {
     };
   }, [attempt.number, giveUp, code, padId, sendOffer]);
 
-  const answer = room.pad?.answer;
+  const answer = room.pads.find((pad) => pad.id === padId)?.answer;
   useEffect(() => {
     if (answer) link.current?.accept(answer);
   }, [answer]);
@@ -142,7 +170,7 @@ function useSendJump(room: Room, padId: string) {
   }, [convex, relay, code, padId]);
 }
 
-/** The phone: asks to be the controller, then turns lifts into jumps. */
+/** The phone: picks a dino, asks to be a controller, then turns lifts into jumps. */
 export function RealityPad({ room, onLeave, onShowHere }: {
   room: Room;
   onLeave: () => void;
@@ -150,11 +178,16 @@ export function RealityPad({ room, onLeave, onShowHere }: {
 }) {
   const pair = useMutation(api.reality.pair);
   const unpair = useMutation(api.reality.unpair);
-  const [padId] = useState(randomId);
+  const [padId] = useState(readPadId);
+  const [picked, setPicked] = useState(readColor);
   const [wanted, setWanted] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const isPad = room.pad?.id === padId;
+  const paired = room.pads.some((pad) => pad.id === padId);
+  const others = useAlivePads(room.pads).filter((pad) => pad.id !== padId);
+  const ownerOf = (color: DinoColor) => others.find((pad) => pad.color === color)?.name;
+  const color = picked && !ownerOf(picked) ? picked : DINO_COLORS.find((c) => !ownerOf(c))!;
+  const full = others.length >= MAX_PLAYERS;
 
   async function connect() {
     setError(null);
@@ -162,7 +195,7 @@ export function RealityPad({ room, onLeave, onShowHere }: {
     play("submit");
     try {
       await askForMotion();
-      await pair({ code: room.code, padId });
+      await pair({ code: room.code, padId, color });
       setWanted(true);
     } catch (e) {
       setError(errorText(e));
@@ -171,7 +204,7 @@ export function RealityPad({ room, onLeave, onShowHere }: {
     setPending(false);
   }
 
-  if (wanted && isPad) {
+  if (wanted && paired) {
     return (
       <Controller
         room={room}
@@ -184,24 +217,61 @@ export function RealityPad({ room, onLeave, onShowHere }: {
     );
   }
 
-  const replaced = wanted && !isPad;
   return (
     <div className="flex max-w-xl flex-col items-start gap-6">
-      <PixelSprite name="stand" className="anim-hop w-24" />
       <div className="flex flex-col gap-2">
         <h2 className="text-3xl font-extrabold tracking-[-0.03em]">
-          {replaced ? "Another phone took over." : `Control ${room.isHost ? "your" : `${room.hostName}'s`} screen`}
+          {wanted ? "You lost your place." : `Join ${room.isHost ? "your" : `${room.hostName}'s`} screen`}
         </h2>
         <p className="text-lg text-muted-foreground">
-          {replaced
-            ? "This one has stopped sending jumps."
-            : "Hold your phone and lift it quickly to make the dino jump. Jumping yourself works too."}
+          {wanted
+            ? "This phone was away too long. Join again to keep playing."
+            : "Pick your dino, then lift your phone quickly to make it jump. Jumping yourself works too."}
         </p>
       </div>
+      <div role="radiogroup" aria-label="Dino color" className="grid w-full grid-cols-3 gap-2 sm:gap-3">
+        {DINO_COLORS.map((c) => {
+          const owner = ownerOf(c);
+          return (
+            <button
+              key={c}
+              type="button"
+              role="radio"
+              aria-checked={c === color}
+              aria-label={owner ? `${c}, taken by ${owner}` : c}
+              disabled={owner !== undefined || pending}
+              onClick={() => {
+                play("tap");
+                setPicked(c);
+                try {
+                  localStorage.setItem(COLOR_KEY, c);
+                } catch {
+                  // Storage blocked: the choice lasts until the page reloads.
+                }
+              }}
+              className={cn(
+                "flex min-w-0 flex-col items-center gap-2 rounded-2xl bg-card px-2 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring",
+                c === color
+                  ? "shadow-[inset_0_0_0_3px_var(--foreground)]"
+                  : "shadow-[inset_0_0_0_1px_var(--border)]",
+                owner && "opacity-45",
+              )}
+            >
+              <PixelSprite
+                key={c === color ? "picked" : "not"}
+                name="stand"
+                color={c}
+                className={cn("w-12", c === color && "anim-pop")}
+              />
+              <span className={cn("max-w-full truncate text-sm font-medium", !owner && "capitalize")}>{owner ?? c}</span>
+            </button>
+          );
+        })}
+      </div>
       <div className="flex flex-wrap gap-3">
-        <Button size="lg" className="h-12 px-6 text-base" disabled={pending} onClick={() => void connect()}>
+        <Button size="lg" className="h-12 px-6 text-base" disabled={pending || full} onClick={() => void connect()}>
           <Smartphone />
-          {replaced ? "Use this phone again" : "Use this phone"}
+          {wanted ? "Join again" : "Use this phone"}
         </Button>
         {room.isHost ? (
           <Button size="lg" variant="outline" className="h-12 px-5 text-base" onClick={onShowHere}>
@@ -214,6 +284,11 @@ export function RealityPad({ room, onLeave, onShowHere }: {
           </Button>
         )}
       </div>
+      {full ? (
+        <p className="text-muted-foreground">
+          This screen already has {MAX_PLAYERS} players. You can join when someone leaves.
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="anim-shake text-sm font-medium text-destructive">
           {error}
@@ -221,6 +296,29 @@ export function RealityPad({ room, onLeave, onShowHere }: {
       ) : null}
     </div>
   );
+}
+
+const PLACES = ["", "1st", "2nd", "3rd"];
+
+/** What the phone says, given the round and this player's part in it. */
+function controllerText(room: Room, padId: string, verb: string) {
+  const { state } = room.pads.find((pad) => pad.id === padId)!;
+  if (room.phase === "running") {
+    if (state === "running") return { title: "Run!", hint: `${verb} to jump.` };
+    return state === "out"
+      ? { title: "You're out!", hint: "Watch the others on the screen." }
+      : { title: "Round in progress", hint: "You're in the next one." };
+  }
+  if (state === "ready") return { title: "You're ready", hint: "Waiting for the others." };
+
+  const mine = room.phase === "over" ? room.results.find((r) => r.padId === padId) : undefined;
+  if (!mine) return { title: "Ready to run?", hint: `Watch the screen and ${verb.toLowerCase()} to start.` };
+  const best = mine.newBest ? "That's a new best. " : "";
+  const again = `${best}${verb} to go again.`;
+  if (room.results.length === 1) return { title: `Crashed at ${mine.score}`, hint: again };
+  const tied = room.results.filter((r) => r.place === mine.place).length > 1;
+  const title = tied ? `Tied for ${PLACES[mine.place]}` : mine.place === 1 ? "You won!" : `${PLACES[mine.place]} place`;
+  return { title, hint: `You scored ${mine.score}. ${again}` };
 }
 
 /** The controller itself, over the whole page so a flying phone can't press anything else. */
@@ -262,14 +360,8 @@ function Controller({ room, padId, onDisconnect }: { room: Room; padId: string; 
   }, []);
 
   const verb = works === false ? "Tap" : "Lift";
-  const { phase, last } = room;
-  const title = phase === "running" ? "Run!" : phase === "over" && last ? `Crashed at ${last.score}` : "Ready to run?";
-  const hint =
-    phase === "running"
-      ? `${verb} to jump.`
-      : phase === "over"
-        ? `${last?.newBest ? "That's a new best. " : ""}${verb} to go again.`
-        : `Watch the screen and ${verb.toLowerCase()} to start.`;
+  const { title, hint } = controllerText(room, padId, verb);
+  const { color, state } = room.pads.find((pad) => pad.id === padId)!;
 
   return (
     <div
@@ -302,7 +394,7 @@ function Controller({ room, padId, onDisconnect }: { room: Room; padId: string; 
         className="m-4 flex min-h-0 flex-1 touch-none flex-col items-center justify-center gap-6 rounded-3xl bg-card px-6 text-center shadow-[inset_0_0_0_1px_var(--border)] outline-none [-webkit-touch-callout:none] focus-visible:ring-3 focus-visible:ring-ring"
       >
         <span key={hops} className={hops > 0 ? "anim-hop block text-[4rem]" : "block text-[4rem]"}>
-          <PixelSprite name={phase === "over" ? "crashed" : "stand"} className="w-36" />
+          <PixelSprite name={state === "out" ? "crashed" : "stand"} color={color} className="w-36" />
         </span>
         <span className="flex flex-col gap-1" aria-live="polite">
           <span className="text-4xl font-extrabold tracking-[-0.03em]">{title}</span>

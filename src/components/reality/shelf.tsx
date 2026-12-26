@@ -41,7 +41,7 @@ export function RealityShelf({
   return (
     <div className="flex flex-col gap-8">
       <p className="anim-rise max-w-prose text-lg text-muted-foreground">
-        Games you play by moving. Open one on a computer, then pair your phone and use it as the controller.
+        Games you play by moving. Open one on a computer, then use your phone as the controller. Up to three people can play on one screen.
       </p>
       <div className="grid items-start gap-x-5 gap-y-7 sm:grid-cols-2">
         <ul className="flex flex-col gap-7">

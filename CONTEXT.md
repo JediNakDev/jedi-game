@@ -138,10 +138,11 @@ History is split into a generic layer every game shares and a table per game:
 - `wordGuessHistory`: one row per finished Word Guess game: daily or
   practice, the date, the answer, every guess and its clues, and hard mode.
   Solo games pass one player to `recordResults`, where no winner means a loss.
-- `realityHistory`: one row per finished Reality run: which game, the score,
-  whether it was a new best, jumps, length, and phone or keyboard. A score has
-  no winner, so `recordScore` stores the result as `played`, which the win,
-  draw and loss totals leave out. Runs that clear no cactus aren't saved.
+- `realityHistory`: one row per account per finished Reality round: which
+  game, the score, whether it was a new best, jumps, length, phone or
+  keyboard, and the rivals with their scores. Alone there's no winner, so
+  `recordResult` stores the result as `played`, which the win, draw and loss
+  totals leave out. Rounds where nobody clears a cactus aren't saved.
 - `chessHistory`: the variant, who played which color, the winner and how it
   ended, the start and final positions (FEN), every move in SAN, and the
   clock.
@@ -251,12 +252,21 @@ browser.
   screen, only for the account that made the room. `/games/reality/CODE` is
   the controller, and the QR code opens it. Accounts can't decide, because the
   same one may be signed in on both. Each controller page has a random
-  `padId`, and a room has one controller at a time: the same account can
-  switch phones, anyone else waits until the current phone has been quiet for
-  15 seconds.
+  `padId`, kept in `sessionStorage` so a reload gets its place back.
+- **One to three players share the screen**, each with a phone (`MAX_PLAYERS`
+  in `convex/lib/reality.ts`). More lanes wouldn't fit. Each phone is a row in
+  `realityPads`, and loses its place after 15 seconds of quiet. An account can
+  play on several phones. Players pick one of nine dino colors, and `pair`
+  refuses one that's taken.
+- **Rounds.** Alone, a jump starts the run, and the keyboard works too. With
+  more players, the first jump means ready, and a 3-second countdown starts
+  once everyone is; space or a tap on the screen starts without waiting.
+  Everyone gets the same seed in their own lane, and whoever lasts longest
+  wins. Someone joining during a round waits for the next one, and the run of
+  someone who leaves just carries on until it crashes.
 - **Jumps go directly to the screen** over a WebRTC data channel
   (`src/lib/pad-link.ts`), because a trip through the server is too slow to
-  dodge a cactus. The room's document carries the handshake, and a Google STUN
+  dodge a cactus. The phone's `realityPads` row carries the handshake, and a Google STUN
   server helps the devices find each other. While that connection isn't up,
   each jump is a `reality.jump` mutation instead.
 - **Detecting a jump** (`src/lib/jump-detector.ts`). The detector adds up
@@ -269,9 +279,9 @@ browser.
   music off, since the screen beside it is already playing.
 - **Dino Run is checked by replay.** The screen plays at 60 ticks a second
   from a seed the server dealt. At the end it sends the ticks the player
-  jumped on, and the server replays the run to get the score. Runs stop at ten
+  each player jumped on, and the server replays every run to get the scores. Runs stop at ten
   minutes. Cacti are always at least 62 ticks apart, enough to land and lift
-  again. The score goes to whoever holds the phone, or the room's creator on
+  again. A score goes to whoever holds the phone, or the room's creator on
   the keyboard.
 - **Adding a Reality game:** add its key to `vRealityGame`, an entry to
   `src/components/reality/games.ts`, its art to `shelf.tsx`, its rules to

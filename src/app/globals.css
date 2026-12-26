@@ -80,8 +80,15 @@
   --eq-yellow: #e5ad00;
   --eq-red: #d23f46;
   --word-miss: #8a8cab;
-  --dino-body: #7a4fd0;
-  --dino-spike: #e5ad00;
+  --dino-purple: #7a4fd0;
+  --dino-blue: #3e63dd;
+  --dino-teal: #0f9d9d;
+  --dino-lime: #7fae12;
+  --dino-yellow: #e5ad00;
+  --dino-orange: #f76b15;
+  --dino-red: #d23f46;
+  --dino-pink: #e5559f;
+  --dino-gray: #6f7391;
   --dino-cloud: #e4e6f3;
   /* Scanners need dark on light, so QR codes look the same in both themes. */
   --qr-ink: #1d1b3f;
@@ -129,7 +136,9 @@
   --input: #3a3960;
   --ring: #8da4ff;
   --word-miss: #45446e;
-  --dino-body: #a98bf0;
+  --dino-purple: #a98bf0;
+  --dino-blue: #6f8dff;
+  --dino-gray: #9a9dbd;
   --dino-cloud: #2a2950;
   --board-light: #c9cce8;
   --board-dark: #6268a8;
@@ -175,7 +184,9 @@
     --input: #3a3960;
     --ring: #8da4ff;
     --word-miss: #45446e;
-    --dino-body: #a98bf0;
+    --dino-purple: #a98bf0;
+    --dino-blue: #6f8dff;
+    --dino-gray: #9a9dbd;
     --dino-cloud: #2a2950;
     --board-light: #c9cce8;
     --board-dark: #6268a8;

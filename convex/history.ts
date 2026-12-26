@@ -41,15 +41,19 @@ export async function recordResults(
   }
 }
 
-/** Writes the gameHistory row for a finished solo run that has a score but no winner. */
-export async function recordScore(
+/**
+ * Writes one player's gameHistory row, for games where each player has their
+ * own detail row. "played" is for a score with nobody to beat.
+ */
+export async function recordResult(
   ctx: MutationCtx,
   entry: CatalogEntry,
   detailId: Doc<"gameHistory">["detailId"],
   userId: Id<"users">,
+  result: Doc<"gameHistory">["result"],
 ) {
   const gameId = await gameIdFor(ctx, entry);
-  await ctx.db.insert("gameHistory", { userId, gameId, result: "played", detailId });
+  await ctx.db.insert("gameHistory", { userId, gameId, result, detailId });
 }
 
 // --- Reading history ----------------------------------------------------------
@@ -100,7 +104,7 @@ function wordGuessDetail(match: Doc<"wordGuessHistory">) {
 }
 
 /** The caller's finished run of a Reality game. */
-function realityDetail(match: Doc<"realityHistory">) {
+async function realityDetail(ctx: QueryCtx, match: Doc<"realityHistory">) {
   return {
     kind: "realityHistory" as const,
     game: match.game,
@@ -109,6 +113,9 @@ function realityDetail(match: Doc<"realityHistory">) {
     jumps: match.jumps,
     durationMs: match.durationMs,
     byPhone: match.byPhone,
+    rivals: await Promise.all(
+      (match.rivals ?? []).map(async (r) => ({ name: await displayName(ctx, r.userId), score: r.score })),
+    ),
   };
 }
 
@@ -136,7 +143,7 @@ export const mine = query({
               ? await chessDetail(ctx, (await ctx.db.get(row.detailId as Id<"chessHistory">))!, userId)
               : game.historyTable === "wordGuessHistory"
                 ? wordGuessDetail((await ctx.db.get(row.detailId as Id<"wordGuessHistory">))!)
-                : realityDetail((await ctx.db.get(row.detailId as Id<"realityHistory">))!);
+                : await realityDetail(ctx, (await ctx.db.get(row.detailId as Id<"realityHistory">))!);
         return {
           id: row._id,
           playedAt: row._creationTime,

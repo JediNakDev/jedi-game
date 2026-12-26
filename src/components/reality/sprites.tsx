@@ -1,14 +1,21 @@
 // Dino Run's pixel art, drawn for the site. Each letter is one square pixel in
-// the color COLORS gives it, so the canvas and the page draw the same picture.
+// the color inkVariable gives it, so the canvas and the page draw the same picture.
 
-export const COLORS = {
-  b: "--dino-body",
-  s: "--dino-spike",
-  k: "--eq-red",
-  w: "--card",
-  g: "--eq-green",
-} as const;
-type Ink = keyof typeof COLORS;
+import type { DinoColor } from "../../../convex/lib/reality";
+
+type Ink = "b" | "s" | "k" | "w" | "g";
+
+/** Dinos whose own color would hide the usual yellow spikes or red headband. */
+const COOL_SPIKES: DinoColor[] = ["yellow", "orange", "lime"];
+const COOL_BANDS: DinoColor[] = ["red", "orange", "pink"];
+
+/** The CSS variable for a pixel: body, spikes, headband, white of the eye or cactus green. */
+export function inkVariable(ink: Ink, color: DinoColor) {
+  if (ink === "b") return `--dino-${color}`;
+  if (ink === "s") return COOL_SPIKES.includes(color) ? "--dino-purple" : "--dino-yellow";
+  if (ink === "k") return COOL_BANDS.includes(color) ? "--dino-blue" : "--dino-red";
+  return ink === "w" ? "--card" : "--eq-green";
+}
 
 const DINO_TOP = [
   "............bbbbbbbb..",
@@ -105,12 +112,20 @@ export function spritePaths(name: SpriteName): [Ink, string][] {
   return [...paths];
 }
 
-export function PixelSprite({ name, className }: { name: SpriteName; className?: string }) {
+export function PixelSprite({
+  name,
+  color = "purple",
+  className,
+}: {
+  name: SpriteName;
+  color?: DinoColor;
+  className?: string;
+}) {
   const rows = SPRITES[name];
   return (
     <svg viewBox={`0 0 ${rows[0].length} ${rows.length}`} shapeRendering="crispEdges" aria-hidden className={className}>
       {spritePaths(name).map(([ink, d]) => (
-        <path key={ink} d={d} fill={`var(${COLORS[ink]})`} />
+        <path key={ink} d={d} fill={`var(${inkVariable(ink, color)})`} />
       ))}
     </svg>
   );
