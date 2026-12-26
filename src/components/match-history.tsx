@@ -9,6 +9,8 @@ import { EquationCells } from "@/components/eq-guess/equation-cells";
 import { MiniBoard } from "@/components/chess/board";
 import { END_TEXT } from "@/components/chess/room";
 import { clockText, variantByKey } from "@/components/chess/variants";
+import { REALITY_GAMES } from "@/components/reality/games";
+import { PixelSprite } from "@/components/reality/sprites";
 import { TileRow } from "@/components/word-guess/tiles";
 import { MAX_GUESSES, dayIndex } from "../../convex/lib/wordGuess";
 import { api } from "../../convex/_generated/api";
@@ -18,12 +20,14 @@ type Result = Match["result"];
 type Detail = NonNullable<Match["detail"]>;
 type EqDetail = Extract<Detail, { kind: "eqGuessHistory" }>;
 type ChessDetail = Extract<Detail, { kind: "chessHistory" }>;
+type RealityDetail = Extract<Detail, { kind: "realityHistory" }>;
 type WordDetail = Extract<Detail, { kind: "wordGuessHistory" }>;
 
 const resultStyle: Record<Result, { word: string; color: string; ink: string }> = {
   win: { word: "Won", color: "var(--eq-green)", ink: "#fff" },
   draw: { word: "Draw", color: "var(--eq-yellow)", ink: "#1d1b3f" },
   loss: { word: "Lost", color: "var(--eq-red)", ink: "#fff" },
+  played: { word: "Played", color: "var(--word-miss)", ink: "#fff" },
 };
 
 const delay = (ms: number) => ({ "--delay": `${ms}ms` }) as CSSProperties;
@@ -53,7 +57,7 @@ function ago(time: number) {
 function Totals() {
   const totals = useQuery(api.history.totals);
   const played = totals ? totals.win + totals.draw + totals.loss : 0;
-  const tiles: { result: Result; label: string }[] = [
+  const tiles: { result: Exclude<Result, "played">; label: string }[] = [
     { result: "win", label: "Wins" },
     { result: "draw", label: "Draws" },
     { result: "loss", label: "Losses" },
@@ -98,8 +102,11 @@ function eqGuessStory(result: Result, d: EqDetail) {
 }
 
 function MatchCard({ match, index }: { match: Match; index: number }) {
-  const style = resultStyle[match.result];
   const d = match.detail;
+  const style =
+    d?.kind === "realityHistory" && d.newBest
+      ? { ...resultStyle.win, word: "New best" }
+      : resultStyle[match.result];
 
   return (
     <li
@@ -117,7 +124,7 @@ function MatchCard({ match, index }: { match: Match; index: number }) {
           </span>
           <span className="font-bold">
             {match.game.name}
-            {d && d.kind !== "wordGuessHistory" ? (
+            {d && d.kind !== "wordGuessHistory" && d.kind !== "realityHistory" ? (
               <>
                 <span className="font-normal text-muted-foreground"> vs </span>
                 {d.opponentName}
@@ -144,6 +151,8 @@ function MatchCard({ match, index }: { match: Match; index: number }) {
           <ChessSummary result={match.result} d={d} />
         ) : d?.kind === "wordGuessHistory" ? (
           <WordSummary d={d} />
+        ) : d?.kind === "realityHistory" ? (
+          <RealitySummary d={d} />
         ) : null}
       </div>
     </li>
@@ -191,6 +200,25 @@ function WordSummary({ d }: { d: WordDetail }) {
         <p className="text-sm text-muted-foreground">
           {which}
           {d.hard ? " · Hard mode" : ""}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** The score of a Reality run, and how it was played. */
+function RealitySummary({ d }: { d: RealityDetail }) {
+  const seconds = Math.round(d.durationMs / 1000);
+  const time = seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  return (
+    <div className="flex items-center gap-4">
+      <PixelSprite name="stand" className="w-14 shrink-0" />
+      <div className="flex flex-col gap-1">
+        <p className="text-muted-foreground">
+          Scored <strong className="text-foreground tabular-nums">{d.score}</strong> in {REALITY_GAMES[d.game].name}.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {plural(d.jumps, "jump")} · {time} · {d.byPhone ? "With a phone" : "With the keyboard"}
         </p>
       </div>
     </div>

@@ -41,6 +41,17 @@ export async function recordResults(
   }
 }
 
+/** Writes the gameHistory row for a finished solo run that has a score but no winner. */
+export async function recordScore(
+  ctx: MutationCtx,
+  entry: CatalogEntry,
+  detailId: Doc<"gameHistory">["detailId"],
+  userId: Id<"users">,
+) {
+  const gameId = await gameIdFor(ctx, entry);
+  await ctx.db.insert("gameHistory", { userId, gameId, result: "played", detailId });
+}
+
 // --- Reading history ----------------------------------------------------------
 
 /** The caller's side of one finished Equation Guess match. */
@@ -88,6 +99,19 @@ function wordGuessDetail(match: Doc<"wordGuessHistory">) {
   };
 }
 
+/** The caller's finished run of a Reality game. */
+function realityDetail(match: Doc<"realityHistory">) {
+  return {
+    kind: "realityHistory" as const,
+    game: match.game,
+    score: match.score,
+    newBest: match.newBest,
+    jumps: match.jumps,
+    durationMs: match.durationMs,
+    byPhone: match.byPhone,
+  };
+}
+
 /** The signed-in player's finished matches across every game, newest first. */
 export const mine = query({
   args: { paginationOpts: paginationOptsValidator },
@@ -110,7 +134,9 @@ export const mine = query({
             ? await eqGuessDetail(ctx, (await ctx.db.get(row.detailId as Id<"eqGuessHistory">))!, userId)
             : game.historyTable === "chessHistory"
               ? await chessDetail(ctx, (await ctx.db.get(row.detailId as Id<"chessHistory">))!, userId)
-              : wordGuessDetail((await ctx.db.get(row.detailId as Id<"wordGuessHistory">))!);
+              : game.historyTable === "wordGuessHistory"
+                ? wordGuessDetail((await ctx.db.get(row.detailId as Id<"wordGuessHistory">))!)
+                : realityDetail((await ctx.db.get(row.detailId as Id<"realityHistory">))!);
         return {
           id: row._id,
           playedAt: row._creationTime,
@@ -124,7 +150,7 @@ export const mine = query({
   },
 });
 
-/** Win, draw and loss totals for the signed-in player. */
+/** Win, draw and loss totals for the signed-in player. Runs with only a score don't count. */
 export const totals = query({
   args: {},
   returns: v.object({ win: v.number(), draw: v.number(), loss: v.number() }),
@@ -136,7 +162,7 @@ export const totals = query({
       .query("gameHistory")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .collect();
-    for (const row of rows) counts[row.result]++;
+    for (const row of rows) if (row.result !== "played") counts[row.result]++;
     return counts;
   },
 });

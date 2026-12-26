@@ -15,6 +15,9 @@ export const vChessEnd = v.union(
 
 export const vWordMode = v.union(v.literal("daily"), v.literal("practice"));
 
+/** The games on the Reality shelf. */
+export const vRealityGame = v.union(v.literal("dino-run"));
+
 export default defineSchema({
   users: defineTable({
     // Display name from Google. Password and guest users go by their username.
@@ -30,15 +33,26 @@ export default defineSchema({
   games: defineTable({
     slug: v.string(),
     name: v.string(),
-    historyTable: v.union(v.literal("eqGuessHistory"), v.literal("chessHistory"), v.literal("wordGuessHistory")),
+    historyTable: v.union(
+      v.literal("eqGuessHistory"),
+      v.literal("chessHistory"),
+      v.literal("wordGuessHistory"),
+      v.literal("realityHistory"),
+    ),
   }).index("by_slug", ["slug"]),
 
   gameHistory: defineTable({
     userId: v.id("users"),
     gameId: v.id("games"),
-    result: v.union(v.literal("win"), v.literal("draw"), v.literal("loss")),
+    // "played" is for games with a score but nothing to win or lose.
+    result: v.union(v.literal("win"), v.literal("draw"), v.literal("loss"), v.literal("played")),
     // Add each new game's history table to this union.
-    detailId: v.union(v.id("eqGuessHistory"), v.id("chessHistory"), v.id("wordGuessHistory")),
+    detailId: v.union(
+      v.id("eqGuessHistory"),
+      v.id("chessHistory"),
+      v.id("wordGuessHistory"),
+      v.id("realityHistory"),
+    ),
   })
     .index("by_user", ["userId"])
     .index("by_user_game", ["userId", "gameId"]),
@@ -91,6 +105,49 @@ export default defineSchema({
   })
     .index("by_game", ["gameId"])
     .index("by_user_mode_day", ["userId", "mode", "day"]),
+
+  // One row per finished run of a Reality game.
+  realityHistory: defineTable({
+    roomId: v.id("realityRooms"),
+    game: vRealityGame,
+    userId: v.id("users"),
+    score: v.number(),
+    // It beat every earlier run by this player.
+    newBest: v.boolean(),
+    jumps: v.number(),
+    durationMs: v.number(),
+    // Played with a phone rather than the keyboard.
+    byPhone: v.boolean(),
+  }).index("by_user_game_score", ["userId", "game", "score"]),
+
+  // --- Reality ----------------------------------------------------------------
+
+  // A screen showing a game, and the phone that controls it.
+  realityRooms: defineTable({
+    code: v.string(),
+    game: vRealityGame,
+    // Whoever opened the room on the screen.
+    hostId: v.id("users"),
+    phase: v.union(v.literal("ready"), v.literal("running"), v.literal("over")),
+    // The run being played, or the next one. Bumped with a fresh seed after each.
+    run: v.number(),
+    seed: v.number(),
+    seedAt: v.number(),
+    last: v.optional(v.object({ score: v.number(), newBest: v.boolean(), playerId: v.id("users") })),
+    pad: v.optional(
+      v.object({
+        // Random per phone page, so one account can be both screen and phone.
+        id: v.string(),
+        userId: v.id("users"),
+        seenAt: v.number(),
+        // Jumps relayed through the server while there's no direct connection.
+        jumps: v.number(),
+        // WebRTC handshake for the direct phone-to-screen connection.
+        offer: v.optional(v.object({ id: v.string(), sdp: v.string() })),
+        answer: v.optional(v.object({ id: v.string(), sdp: v.string() })),
+      }),
+    ),
+  }).index("by_code", ["code"]),
 
   // --- Word Guess ------------------------------------------------------------
 

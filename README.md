@@ -15,6 +15,9 @@ https://jedi-game.vercel.app.
 - **Word Guess.** A solo five-letter word puzzle: six tries, green, yellow and
   gray clues, a new daily word at your midnight, unlimited practice words,
   hard mode, streaks and a shareable result grid.
+- **Reality.** A shelf of games you play by moving. Open one on a computer,
+  scan the code with your phone, and the phone becomes the controller. The
+  first is Dino Run: lift the phone, or jump for real, to clear the cacti.
 
 ## Features
 

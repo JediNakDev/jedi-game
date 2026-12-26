@@ -19,6 +19,10 @@ The games so far:
 - **Word Guess** (slug `word-guess`), a solo five-letter word puzzle with a
   daily word, in the style of the popular daily word games but with its own
   name, look and word lists.
+- **Reality** (slug `reality`), a shelf of games played by moving, with a
+  phone as the controller for a bigger screen. Its one game so far is Dino
+  Run, in the style of the browser's offline dinosaur game but with its own
+  art.
 
 ## Tech stack
 
@@ -134,6 +138,10 @@ History is split into a generic layer every game shares and a table per game:
 - `wordGuessHistory`: one row per finished Word Guess game: daily or
   practice, the date, the answer, every guess and its clues, and hard mode.
   Solo games pass one player to `recordResults`, where no winner means a loss.
+- `realityHistory`: one row per finished Reality run: which game, the score,
+  whether it was a new best, jumps, length, and phone or keyboard. A score has
+  no winner, so `recordScore` stores the result as `played`, which the win,
+  draw and loss totals leave out. Runs that clear no cactus aren't saved.
 - `chessHistory`: the variant, who played which color, the winner and how it
   ended, the start and final positions (FEN), every move in SAN, and the
   clock.
@@ -236,6 +244,38 @@ browser.
 - **Stats** (played, win %, streak, best streak, guess distribution) cover
   daily words only. A streak counts days in a row won and stays alive until
   a day is missed.
+
+## Reality
+
+- **The URL decides a device's part.** `/games/reality/CODE/screen` is the big
+  screen, only for the account that made the room. `/games/reality/CODE` is
+  the controller, and the QR code opens it. Accounts can't decide, because the
+  same one may be signed in on both. Each controller page has a random
+  `padId`, and a room has one controller at a time: the same account can
+  switch phones, anyone else waits until the current phone has been quiet for
+  15 seconds.
+- **Jumps go directly to the screen** over a WebRTC data channel
+  (`src/lib/pad-link.ts`), because a trip through the server is too slow to
+  dodge a cactus. The room's document carries the handshake, and a Google STUN
+  server helps the devices find each other. While that connection isn't up,
+  each jump is a `reality.jump` mutation instead.
+- **Detecting a jump** (`src/lib/jump-detector.ts`). The detector adds up
+  acceleration along gravity to get the phone's upward speed, and a jump is
+  that speed passing a threshold. So the phone can be held any way up,
+  lowering it doesn't count, and it fires during the lift instead of after.
+  Sensitivity changes the threshold. iPhones ask for motion access, only on a
+  tap and over HTTPS. Without a sensor, the controller is a tap button.
+- **The controller covers the page**, keeps the display awake, and holds the
+  music off, since the screen beside it is already playing.
+- **Dino Run is checked by replay.** The screen plays at 60 ticks a second
+  from a seed the server dealt. At the end it sends the ticks the player
+  jumped on, and the server replays the run to get the score. Runs stop at ten
+  minutes. Cacti are always at least 62 ticks apart, enough to land and lift
+  again. The score goes to whoever holds the phone, or the room's creator on
+  the keyboard.
+- **Adding a Reality game:** add its key to `vRealityGame`, an entry to
+  `src/components/reality/games.ts`, its art to `shelf.tsx`, its rules to
+  `convex/lib/`, and pick by `room.game` in `screen.tsx` and `finish`.
 
 ## Adding a game
 

@@ -53,6 +53,7 @@ let noise: AudioBuffer | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 let nextTime = 0;
 let step = 0;
+let held = false;
 
 function voice(
   ac: AudioContext,
@@ -124,6 +125,7 @@ function tick() {
 }
 
 export function startMusic() {
+  if (held) return;
   const ac = audio();
   if (!ac || timer) return;
   if (!master) {
@@ -152,4 +154,18 @@ export function stopMusic() {
     master.gain.setValueAtTime(master.gain.value, ac.currentTime);
     master.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.6);
   }
+}
+
+/**
+ * Keeps the music off, whatever the toggle says, until the returned function
+ * is called. A phone used as a controller sits next to a screen that's
+ * already playing it.
+ */
+export function holdMusic() {
+  held = true;
+  stopMusic();
+  return () => {
+    held = false;
+    if (isMusicOn()) startMusic();
+  };
 }

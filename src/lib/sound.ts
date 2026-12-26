@@ -19,7 +19,10 @@ export type Sound =
   | "capture"
   | "check"
   | "castle"
-  | "draw";
+  | "draw"
+  | "jump"
+  | "crash"
+  | "milestone";
 
 const STORAGE_KEY = "sound";
 const CHANGE_EVENT = "soundchange";
@@ -131,6 +134,15 @@ const recipes: Record<Sound, (ac: AudioContext, at: number) => void> = {
     [523, 659, 587, 523].forEach((f, i) =>
       note(ac, f, { at: at + i * 0.13, length: i === 3 ? 0.4 : 0.16, type: "triangle", volume: 0.13 }),
     );
+  },
+  jump: (ac, at) => note(ac, 300, { at, length: 0.16, type: "triangle", volume: 0.16, slideTo: 720 }),
+  crash: (ac, at) => {
+    knock(ac, at, { freq: 400, volume: 0.8, length: 0.16 });
+    note(ac, 220, { at, length: 0.3, type: "square", volume: 0.07, slideTo: 70 });
+  },
+  milestone: (ac, at) => {
+    note(ac, 988, { at, length: 0.08, type: "triangle", volume: 0.12 });
+    note(ac, 1319, { at: at + 0.08, length: 0.18, type: "triangle", volume: 0.12 });
   },
   lose: (ac, at) => {
     [392, 349, 311, 262].forEach((f, i) =>
