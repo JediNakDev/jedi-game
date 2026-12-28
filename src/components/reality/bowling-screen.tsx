@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { Play } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
-import { FRAMES, MAX_AIM, MAX_STAND, scoreSheet, type Sheet } from "../../../convex/lib/bowling";
+import { FRAMES, MAX_AIM, scoreSheet, type Sheet } from "../../../convex/lib/bowling";
 import type { PlayerColor } from "../../../convex/lib/reality";
 import { Confetti } from "@/components/confetti";
 import { Button } from "@/components/ui/button";
@@ -109,7 +109,7 @@ export function BowlingScreen({ room, pads, names }: { room: Room; pads: Pad[]; 
   const hint =
     phase === "running"
       ? byKeyboard
-        ? "Left and right to move, A and D to aim. Hold space for power and let go to throw."
+        ? "Use ← or → to aim. Hold space for power and let go to throw."
         : "Everyone bowls at once. Hold the ball on your phone, swing your arm and let go."
       : pads.length > 0
         ? "Start here or from any phone once everyone is in."
@@ -158,8 +158,8 @@ export function BowlingScreen({ room, pads, names }: { room: Room; pads: Pad[]; 
           {error}
         </p>
       ) : null}
-      <div className={cn("flex flex-col gap-5", playing && shown.length <= 2 && "lg:flex-row lg:items-start")}>
-        <ul aria-label="Lanes" className={cn("flex justify-center gap-2 sm:gap-4", playing && shown.length <= 2 && "lg:shrink-0")}>
+      <div className="flex flex-col gap-5">
+        <ul aria-label="Lanes" className="flex flex-wrap justify-center gap-2 sm:gap-4">
           {shown.map((lane) => (
             <PlayerLane
               key={`${run} ${phase === "ready"} ${lane.id}`}
@@ -227,14 +227,14 @@ function PlayerLane({ code, lane, running, keyboard, onError }: {
   onError: (error: string | null) => void;
 }) {
   const { landed, cleared, rolling, sheet } = useThrowPlayback(lane.throws);
-  const [own, setOwn] = useState({ stand: lane.stand, aim: lane.aim });
+  const [own, setOwn] = useState({ stand: 0, aim: lane.aim });
   const place = keyboard ? own : lane;
   const ready = running && !rolling && !sheet.done;
   return (
     <li
-      className="flex min-w-0 flex-1 flex-col gap-2"
+      className="flex min-w-0 flex-1 basis-36 flex-col gap-2 lg:basis-0"
       // As wide as fits, without the lane growing taller than the window.
-      style={{ width: "11.5rem", maxWidth: `calc(max(20rem, min(36rem, 100dvh - 15rem)) * ${LANE_ASPECT})` }}
+      style={{ maxWidth: `calc(clamp(18rem, 100vh - 17rem, 42rem) * ${LANE_ASPECT})` }}
     >
       <div className="min-w-0 text-center">
         <p className="truncate text-sm font-bold sm:text-base">{lane.name}</p>
@@ -295,11 +295,10 @@ function KeyboardBowler({ code, ball, ready, place, onMove, onError }: {
     }
     if (!down || !ready || e.metaKey || e.ctrlKey || e.altKey) return;
     const key = e.key.toLowerCase();
-    if (key === "arrowleft" || key === "arrowright") {
+    const left = key === "arrowleft" || key === "a";
+    if (left || key === "arrowright" || key === "d") {
       e.preventDefault();
-      onMove({ ...place, stand: limit(place.stand + (key === "arrowleft" ? -KEY_STEP : KEY_STEP), MAX_STAND) });
-    } else if (key === "a" || key === "d") {
-      onMove({ ...place, aim: limit(place.aim + (key === "a" ? -KEY_STEP : KEY_STEP), MAX_AIM) });
+      onMove({ stand: 0, aim: limit(place.aim + (left ? -KEY_STEP : KEY_STEP), MAX_AIM) });
     }
   });
   useEffect(() => {

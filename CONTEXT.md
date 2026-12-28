@@ -39,7 +39,9 @@ The games so far:
 ### Look and feel
 - **TV browsers.** After Tailwind runs, `tv-css-loader.cjs` adds a copy of
   the layered rules for browsers without `revert-layer`. This fallback uses
-  source order, so keep component selectors low in specificity.
+  source order, so keep component selectors low in specificity. Next inlines
+  styles for first paint. Keep the Browserslist targets in package.json so
+  older TV engines can parse the client bundle and reach sign-in.
 
 - **Cartridge shelf.** Games are chunky cartridges (`.cart` in `globals.css`)
   in grid view and cartridge spines (`.spine`) in list view. The cartridge is
@@ -287,11 +289,13 @@ browser.
   again. A score goes to whoever holds the phone, or the room's creator on
   the keyboard.
 - **Bowling: up to five players, everyone at once.** Lanes stand side by side
-  with the pins at the top, and nobody waits for a turn. Ten frames with the
+  with a first-person view from the foul line. The camera follows part of
+  the roll unless reduced motion is enabled. Everyone plays at once. Ten frames with the
   usual scoring, highest score wins. Any phone or the screen can start a game,
   and someone who joins late waits for the next one. With no phones, the
   screen's keyboard plays a lane.
-- **Throwing** (`src/lib/swing.ts`). The player holds the ball on the phone,
+- **Throwing** (`src/lib/swing.ts`). The ball starts in the center. Aim with
+  one slider or the left and right keys. The player holds the ball on the phone,
   swings and lets go. The hardest pull in the last 0.7 seconds sets the speed
   and turning the wrist sets the spin. Holding means that picking the phone up
   or swinging back can't throw by mistake. Flicking the ball up works too,

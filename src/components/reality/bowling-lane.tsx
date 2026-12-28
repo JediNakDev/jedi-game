@@ -55,41 +55,83 @@ export function throwName(throws: Lane["throws"], index: number) {
   return mark === "-" ? "Miss" : (mark ?? "");
 }
 
-// The view, in the lane's own inches.
-const VIEW = { left: -32, width: 64, top: 203, height: 218 };
-export const LANE_ASPECT = VIEW.width / VIEW.height;
-/** Hits closer together than this share a sound. */
+// A low camera behind the foul line. Keep the rack in sight as we track
+// partway down the lane. All distances used by the simulation stay in inches.
+export const LANE_ASPECT = 100 / 90;
 const HIT_GAP_MS = 45;
-
 let shapes: { pin: Path2D; band: Path2D } | null = null;
 
-type Paint = { g: CanvasRenderingContext2D; css: (variable: string) => string };
+function camera(travel: number) {
+  return (x: number, y: number) => {
+    const scale = 210 / Math.max(25, 82 + y - travel);
+    return { x: 50 + x * scale, y: 1 + 32 * scale, scale };
+  };
+}
 
-function drawBoards({ g, css }: Paint) {
+type Paint = {
+  g: CanvasRenderingContext2D;
+  css: (variable: string) => string;
+  project: ReturnType<typeof camera>;
+};
+
+function drawBoards({ g, css, project }: Paint) {
   const { halfWidth, gutter, end } = LANE;
-  const outer = halfWidth + gutter;
-  g.fillStyle = css("--lane-gutter");
-  g.fillRect(-outer, -VIEW.top, outer * 2, VIEW.top);
-  g.fillStyle = css("--lane-wood");
-  g.fillRect(-outer, 0, outer * 2, 20);
-  g.fillRect(-halfWidth, -end, halfWidth * 2, end);
-  g.fillStyle = css("--lane-seam");
-  for (let x = -halfWidth + 6; x < halfWidth; x += 6) g.fillRect(x - 0.15, -end, 0.3, end + 20);
-  // The arrows players aim over.
-  for (const i of [-2, -1, 0, 1, 2]) {
-    const y = -52 + Math.abs(i) * -6 + 12;
+  function strip(left: number, right: number, near: number, far: number, color: string) {
+    g.fillStyle = css(color);
     g.beginPath();
-    g.moveTo(i * 7, y - 4);
-    g.lineTo(i * 7 + 1.4, y);
-    g.lineTo(i * 7 - 1.4, y);
+    for (const p of [project(left, near), project(right, near), project(right, far), project(left, far)]) {
+      g.lineTo(p.x, p.y);
+    }
+    g.closePath();
     g.fill();
   }
-  g.fillStyle = css("--player-red");
-  g.fillRect(-halfWidth, -0.4, halfWidth * 2, 0.8);
+
+  g.fillStyle = css("--lane-pit");
+  g.fillRect(0, 0, 100, 90);
+  const deck = project(0, end).y;
+  g.fillStyle = css("--lane-rail");
+  g.fillRect(0, deck - 19, 100, 1);
+  g.fillStyle = css("--pin");
+  for (const x of [7, 31, 55, 79]) g.fillRect(x, deck - 17, 14, 0.5);
+
+  const edge = halfWidth + gutter;
+  strip(-edge - 2, edge + 2, -12, end, "--lane-rail");
+  strip(-edge, edge, -12, end, "--lane-gutter");
+  strip(-halfWidth, halfWidth, -12, end, "--lane-wood");
+  for (let x = -halfWidth; x < halfWidth; x += 3) {
+    strip(x, x + 0.13, -12, end, "--lane-seam");
+    for (let y = (x * 13) % 45; y < end; y += 45) {
+      strip(x, x + 3, y, y + 0.22, "--lane-seam");
+    }
+  }
+  g.globalAlpha = 0.16;
+  for (const x of [-17, -15, 12, 14]) strip(x, x + 1.2, -12, end, "--pin");
+  g.globalAlpha = 1;
+  strip(-halfWidth, halfWidth, -0.5, 0, "--lane-pit");
+  g.fillStyle = css("--lane-pit");
+  for (let i = -3; i <= 3; i++) {
+    const p = project(i * 5, 53 - Math.abs(i) * 4);
+    g.beginPath();
+    g.moveTo(p.x, p.y - p.scale * 1.6);
+    g.lineTo(p.x + p.scale, p.y);
+    g.lineTo(p.x - p.scale, p.y);
+    g.fill();
+  }
+}
+
+function shadow({ g, css }: Paint, radius: number) {
+  g.fillStyle = css("--lane-pit");
+  g.save();
+  g.globalAlpha *= 0.32;
+  g.beginPath();
+  g.ellipse(0, 0, radius, radius * 0.28, 0, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
 }
 
 /** Draws a pin where it is, toppling the way it was hit. */
-function drawPin({ g, css }: Paint, pin: { x: number; y: number }, home: { x: number; y: number }, fade: number) {
+function drawPin(paint: Paint, pin: { x: number; y: number }, home: { x: number; y: number }, fade: number) {
+  const { g, css, project } = paint;
   shapes ??= { pin: new Path2D(PIN_SHAPE), band: new Path2D(PIN_BAND) };
   const dx = pin.x - home.x;
   const dy = pin.y - home.y;
@@ -99,8 +141,12 @@ function drawPin({ g, css }: Paint, pin: { x: number; y: number }, home: { x: nu
   if (alpha <= 0) return;
   g.save();
   g.globalAlpha = alpha;
-  g.translate(pin.x, -pin.y);
-  g.rotate(Math.atan2(dx, dy) * tilt);
+  const point = project(pin.x, pin.y);
+  g.translate(point.x, point.y);
+  g.scale(point.scale, point.scale);
+  shadow(paint, 2.8);
+  g.rotate(Math.atan2(dx, Math.abs(dy)) * tilt);
+  g.scale(1, 1 - tilt * 0.7 * Math.abs(dy) / Math.max(1, Math.hypot(dx, dy)));
   g.fillStyle = css("--pin");
   g.fill(shapes.pin);
   g.strokeStyle = css("--pin-edge");
@@ -111,35 +157,63 @@ function drawPin({ g, css }: Paint, pin: { x: number; y: number }, home: { x: nu
   g.restore();
 }
 
-function drawBall({ g, css }: Paint, color: PlayerColor, x: number, y: number) {
-  const alpha = Math.min(1, Math.max(0, (LANE.end + 4 - y) / 8));
-  if (alpha <= 0) return;
+function drawBall(paint: Paint, color: PlayerColor, x: number, y: number, gutter: boolean) {
+  const { g, css, project } = paint;
+  const point = project(x, y);
+  const r = BALL_RADIUS;
   g.save();
-  g.globalAlpha = alpha;
-  g.translate(x, -y);
+  g.globalAlpha = Math.min(1, Math.max(0, (LANE.end + 4 - y) / 8));
+  g.translate(point.x, point.y);
+  g.scale(point.scale, point.scale);
+  shadow(paint, r);
+  g.translate(0, gutter ? -r * 0.6 : -r);
   g.beginPath();
-  g.arc(0, 0, BALL_RADIUS, 0, Math.PI * 2);
+  g.arc(0, 0, r, 0, Math.PI * 2);
   g.fillStyle = css(`--player-${color}`);
   g.fill();
   g.clip();
-  // The finger holes come around as the ball rolls.
-  const turn = y / BALL_RADIUS + 0.6;
-  if (Math.cos(turn) > 0) {
-    g.fillStyle = "#1d1b3f";
-    const up = -Math.sin(turn) * BALL_RADIUS;
-    for (const [hx, hy] of [
-      [-0.9, -0.9],
-      [0.9, -0.9],
-      [0, 0.8],
-    ]) {
-      g.beginPath();
-      g.arc(hx, up + hy, 0.55, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
-  g.fillStyle = "rgb(255 255 255 / 0.45)";
+
+  // Rotate the holes around the horizontal axle. Their projected height
+  // approaches zero at the silhouette before they pass behind the ball.
+  const turn = y / r + 0.35;
+  // A tilted stripe on the sphere stays visible between passes of the holes.
+  g.save();
+  g.globalAlpha *= 0.38;
+  g.strokeStyle = css("--pin");
+  g.lineWidth = 0.45;
   g.beginPath();
-  g.arc(-1.6, -1.8, 1, 0, Math.PI * 2);
+  let visible = false;
+  for (let i = 0; i <= 64; i++) {
+    const angle = i * Math.PI / 32;
+    const x = 0.6 * Math.cos(angle);
+    const y = 0.8 * Math.cos(angle);
+    const z = Math.sin(angle);
+    const front = y * Math.sin(turn) + z * Math.cos(turn) > 0;
+    const up = y * Math.cos(turn) - z * Math.sin(turn);
+    if (front && visible) g.lineTo(x * r, up * r);
+    else g.moveTo(x * r, up * r);
+    visible = front;
+  }
+  g.stroke();
+  g.restore();
+  g.fillStyle = css("--lane-pit");
+  for (const [hx, offset] of [[-1, 0.25], [1, 0.25], [0, -0.27]]) {
+    const face = Math.cos(turn + offset);
+    if (face <= 0) continue;
+    g.beginPath();
+    g.ellipse(hx, -Math.sin(turn + offset) * Math.sqrt(r * r - hx * hx), 0.55, 0.55 * face, 0, 0, 2 * Math.PI);
+    g.fill();
+  }
+  const shade = g.createRadialGradient(-1.3, -1.8, 0, 0, 0, r);
+  shade.addColorStop(0, css("--pin"));
+  shade.addColorStop(0.45, "transparent");
+  shade.addColorStop(1, css("--lane-pit"));
+  g.globalAlpha *= 0.56;
+  g.fillStyle = shade;
+  g.fillRect(-r, -r, 2 * r, 2 * r);
+  g.fillStyle = css("--pin");
+  g.beginPath();
+  g.ellipse(-1.7, -2.3, 1, 0.36, -0.5, 0, Math.PI * 2);
   g.fill();
   g.restore();
 }
@@ -149,14 +223,14 @@ export function LaneView({ lane, cleared, landed, aiming }: {
   lane: Pick<Lane, "color" | "stand" | "aim" | "throws">;
   cleared: number;
   landed: number;
-  /** Whether to show where the player stands and aims. */
+  /** Show the ball and target guide before a throw. */
   aiming: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playing = useRef<{ index: number; startedAt: number; roll: Roll; lastHit: number } | null>(null);
   const { throws, color } = lane;
 
-  const onFrame = useEffectEvent((now: number) => {
+  const onFrame = useEffectEvent((now: number, reduceMotion: boolean) => {
     const canvas = canvasRef.current;
     const g = canvas?.getContext("2d");
     if (!canvas || !g) return;
@@ -187,10 +261,10 @@ export function LaneView({ lane, cleared, landed, aiming }: {
     }
 
     const style = getComputedStyle(canvas);
-    const paint: Paint = { g, css: (variable) => style.getPropertyValue(variable) };
-    const scale = width / VIEW.width;
-    g.setTransform(scale, 0, 0, scale, -VIEW.left * scale, VIEW.top * scale);
-    g.clearRect(VIEW.left, -VIEW.top, VIEW.width, VIEW.height);
+    const distance = Math.max(0, Math.min(LANE.headPin, show?.roll.ball.y ?? 0));
+    const project = camera(reduceMotion ? 0 : distance * 0.34);
+    const paint: Paint = { g, project, css: (variable) => style.getPropertyValue(variable).trim() };
+    g.setTransform(width / 100, 0, 0, height / 90, 0, 0);
     drawBoards(paint);
 
     if (!show && aiming) {
@@ -199,8 +273,10 @@ export function LaneView({ lane, cleared, landed, aiming }: {
       g.lineWidth = 1;
       g.setLineDash([3, 3]);
       g.beginPath();
-      g.moveTo(lane.stand, -BALL_RADIUS - 1);
-      g.lineTo(lane.aim, -LANE.headPin + 5);
+      const start = project(lane.stand, 0);
+      const target = project(lane.aim, LANE.headPin);
+      g.moveTo(start.x, start.y);
+      g.lineTo(target.x, target.y);
       g.stroke();
       g.restore();
     }
@@ -210,17 +286,23 @@ export function LaneView({ lane, cleared, landed, aiming }: {
     // Knocked pins are swept off once the score is up.
     const swept = show?.roll.over ? now - show.startedAt - show.roll.steps * STEP_MS : 0;
     const ball = show?.roll.ball ?? (aiming ? { x: lane.stand, y: 0 } : null);
-    if (ball && show?.roll.ball.gutter) drawBall(paint, color, ball.x, ball.y);
-    for (const pin of [...pins].sort((a, b) => b.y - a.y)) {
+    // Draw from back to front so the ball passes behind pins on impact.
+    const bodies = ball ? [...pins, ball] : [...pins];
+    for (const body of bodies.sort((a, b) => b.y - a.y)) {
+      if (!("index" in body)) {
+        drawBall(paint, color, body.x, body.y, !!show?.roll.ball.gutter);
+        continue;
+      }
+      const pin = body as Pick<PinBody, "x" | "y" | "index">;
       const down = "down" in pin && pin.down;
       drawPin(paint, pin, PINS[pin.index], down ? 1 - Math.min(1, Math.max(0, (swept - 500) / 400)) : 1);
     }
-    if (ball && !show?.roll.ball.gutter) drawBall(paint, color, ball.x, ball.y);
   });
 
   useEffect(() => {
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = requestAnimationFrame(function loop(now) {
-      onFrame(now);
+      onFrame(now, motion.matches);
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
@@ -233,7 +315,7 @@ export function LaneView({ lane, cleared, landed, aiming }: {
   }, [shown]);
 
   return (
-    <div className="relative w-full overflow-hidden rounded-lg" style={{ aspectRatio: LANE_ASPECT }}>
+    <div className="relative w-full overflow-hidden rounded-xl" style={{ paddingBottom: `${100 / LANE_ASPECT}%` }}>
       <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full" />
       {shown ? (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useConvex, useMutation, useQuery } from "convex/react";
 import { Play } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
-import { FRAMES, MAX_AIM, MAX_STAND, rackBefore } from "../../../convex/lib/bowling";
+import { FRAMES, MAX_AIM, rackBefore } from "../../../convex/lib/bowling";
 import { Button } from "@/components/ui/button";
 import { errorText } from "@/lib/errors";
 import { play } from "@/lib/sound";
@@ -94,7 +94,7 @@ function Bowler({ code, padId, lane }: { code: string; padId: string; lane: Lane
   const roll = useMutation(api.bowling.roll);
   const setAim = useMutation(api.bowling.setAim);
   const { landed, cleared, rolling, sheet } = useThrowPlayback(lane.throws);
-  const [place, setPlace] = useState({ stand: lane.stand, aim: lane.aim });
+  const [place, setPlace] = useState({ stand: 0, aim: lane.aim });
   const [holding, setHolding] = useState(false);
   /** The number of the throw on its way to the server. */
   const [sent, setSent] = useState<number | null>(null);
@@ -107,14 +107,16 @@ function Bowler({ code, padId, lane }: { code: string; padId: string; lane: Lane
   const busy = rolling || sent === ball;
   const { color } = lane;
 
-  // Sends the sliders at a steady pace while they move, ending on where they stop.
+  // Sends the target at a steady pace while they move, ending on where they stop.
   const lastSent = useRef(place);
+  const lastUpdate = useRef(0);
   useEffect(() => {
     if (lastSent.current === place) return;
     const timer = setTimeout(() => {
       lastSent.current = place;
+      lastUpdate.current = performance.now();
       void setAim({ code, padId, ...place }).catch(() => undefined);
-    }, AIM_SEND_MS);
+    }, Math.max(0, lastUpdate.current + AIM_SEND_MS - performance.now()));
     return () => clearTimeout(timer);
   }, [place, setAim, code, padId]);
 
@@ -216,29 +218,20 @@ function Bowler({ code, padId, lane }: { code: string; padId: string; lane: Lane
         </span>
       </button>
       {sheet.done ? null : (
-        <div className="grid gap-1 px-4 pb-5">
-          {(
-            [
-              ["stand", "Stand", MAX_STAND],
-              ["aim", "Aim", MAX_AIM],
-            ] as const
-          ).map(([key, label, max]) => (
-            <label key={key} className="flex items-center gap-4">
-              <span className="w-12 font-bold">{label}</span>
-              <input
-                type="range"
-                min={-max}
-                max={max}
-                step={0.5}
-                value={place[key]}
-                disabled={busy}
-                onChange={(e) => setPlace({ ...place, [key]: Number(e.target.value) })}
-                className="h-11 min-w-0 flex-1 touch-none"
-                style={{ accentColor: `var(--player-${color})` }}
-              />
-            </label>
-          ))}
-        </div>
+        <label className="flex items-center gap-4 px-5 pb-5 font-bold">
+          Aim
+          <input
+            type="range"
+            min={-MAX_AIM}
+            max={MAX_AIM}
+            step={0.5}
+            value={place.aim}
+            disabled={busy || holding}
+            onChange={(e) => setPlace({ stand: 0, aim: Number(e.target.value) })}
+            className="h-12 min-w-0 flex-1 touch-none"
+            style={{ accentColor: `var(--player-${color})` }}
+          />
+        </label>
       )}
     </>
   );

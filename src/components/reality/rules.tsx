@@ -55,12 +55,12 @@ export function RulesButton({ game }: { game?: RealityGame }) {
         {game === "dino-run" ? null : (
           <Section title="Bowling">
             <li>Up to five people bowl at once, each on their own lane. The highest score after ten frames wins.</li>
-            <li>Slide Stand to move along the line and Aim to turn. The dotted line on the screen shows your path.</li>
+            <li>Slide Aim left or right to point the dotted line at the pins.</li>
             <li>Hold the ball on your phone, swing your arm, and lift your thumb to throw. Keep hold of the phone itself.</li>
             <li>Swing harder for more speed, but hard throws stray more. Turn your wrist as you swing to curve the ball.</li>
             <li>Flicking the ball up the screen works too.</li>
             <li>A strike adds your next two balls, and a spare adds your next one.</li>
-            <li>With no phone, move with the arrow keys, aim with A and D, then hold space and let go.</li>
+            <li>With no phone, aim with the left and right arrow keys, then hold space and let go.</li>
           </Section>
         )}
       </DialogContent>
