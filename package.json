@@ -30,6 +30,8 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
+    "lightningcss": "^1.32.0",
+    "postcss": "^8.5.23",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   },
