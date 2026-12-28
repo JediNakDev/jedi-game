@@ -37,11 +37,6 @@ The games so far:
 ## Design decisions
 
 ### Look and feel
-- **TV browsers.** After Tailwind runs, `tv-css-loader.cjs` adds a copy of
-  the layered rules for browsers without `revert-layer`. This fallback uses
-  source order, so keep component selectors low in specificity. Next inlines
-  styles for first paint. Keep the Browserslist targets in package.json so
-  older TV engines can parse the client bundle and reach sign-in.
 
 - **Cartridge shelf.** Games are chunky cartridges (`.cart` in `globals.css`)
   in grid view and cartridge spines (`.spine`) in list view. The cartridge is
