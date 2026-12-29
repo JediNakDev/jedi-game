@@ -32,6 +32,8 @@ export const vPlayerColor = v.union(
 /** What a phone's player is doing: waiting, set for the next round, in this one, or out of it. */
 export const vPadState = v.union(v.literal("idle"), v.literal("ready"), v.literal("running"), v.literal("out"));
 
+const vHotelRole = v.union(v.literal("Murderer"), v.literal("Detective"), v.literal("Doctor"), v.literal("Guest"));
+
 export default defineSchema({
   users: defineTable({
     // Display name from Google. Password and guest users go by their username.
@@ -52,6 +54,7 @@ export default defineSchema({
       v.literal("chessHistory"),
       v.literal("wordGuessHistory"),
       v.literal("realityHistory"),
+      v.literal("hotelHistory"),
     ),
   }).index("by_slug", ["slug"]),
 
@@ -66,6 +69,7 @@ export default defineSchema({
       v.id("chessHistory"),
       v.id("wordGuessHistory"),
       v.id("realityHistory"),
+      v.id("hotelHistory"),
     ),
   })
     .index("by_user", ["userId"])
@@ -138,6 +142,38 @@ export default defineSchema({
     // Everyone else in the round; missing for a run alone.
     rivals: v.optional(v.array(v.object({ userId: v.id("users"), score: v.number() }))),
   }).index("by_user_game_score", ["userId", "game", "score"]),
+
+  hotelHistory: defineTable({
+    gameId: v.id("hotels"),
+    role: vHotelRole,
+    room: v.number(),
+    days: v.number(),
+    murderer: v.string(),
+  }),
+
+  hotels: defineTable({
+    code: v.string(),
+    hostId: v.id("users"),
+    nightSeconds: v.number(),
+    daySeconds: v.number(),
+    phase: v.union(v.literal("waiting"), v.literal("night"), v.literal("day"), v.literal("finished")),
+    turn: v.number(),
+    day: v.number(),
+    deadline: v.optional(v.number()),
+    news: v.array(v.string()),
+    ending: v.optional(v.union(v.literal("caught"), v.literal("alone"), v.literal("escaped"))),
+    seats: v.array(v.object({ userId: v.id("users"), token: v.string(), name: v.string() })),
+    // Parallel to seats during play. No phone receives this array.
+    players: v.array(v.object({
+      name: v.string(),
+      role: vHotelRole,
+      room: v.number(),
+      out: v.boolean(),
+      choice: v.optional(v.number()),
+      lastGuard: v.optional(v.number()),
+      clues: v.array(v.string()),
+    })),
+  }).index("by_code", ["code"]),
 
   // --- Reality ----------------------------------------------------------------
 

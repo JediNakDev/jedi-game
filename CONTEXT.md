@@ -22,6 +22,8 @@ The games so far:
 - **Reality** (slug `reality`), a shelf of games played by moving, with a
   phone as the controller for a bigger screen: Dino Run, in the style of the
   browser's offline dinosaur game but with its own art, and Bowling.
+- **Hotel Murder** (slug `hotel-murder`), a social deduction game with one
+  shared screen and private actions on 4–12 phones.
 
 ## Tech stack
 
@@ -142,6 +144,8 @@ History is split into a generic layer every game shares and a table per game:
   keyboard, and the rivals with their scores. Alone there's no winner, so
   `recordResult` stores the result as `played`, which the win, draw and loss
   totals leave out. Rounds where nobody clears a cactus aren't saved.
+- `hotelHistory`: one row per player with their room, role, nights played
+  and the murderer’s name. `recordResult` gives every player their team result.
 - `chessHistory`: the variant, who played which color, the winner and how it
   ended, the start and final positions (FEN), every move in SAN, and the
   clock.
@@ -309,6 +313,28 @@ browser.
   `shelf.tsx`, its rules to `convex/lib/` and `rules.tsx`, its screen to
   `screen.tsx` and its controller to `pad.tsx`. End rounds with `finishRound`
   in `convex/reality.ts`, which handles places, wins and history.
+
+## Hotel Murder
+
+- The host opens `/games/hotel-murder/CODE/screen`. The QR code and manual
+  code entry open `/games/hotel-murder/CODE`. One seat per signed-in account
+  (including guests). The host can check in on a phone too. A random token
+  in local storage identifies that browser across reloads.
+- A `hotels` row holds seats and, during play, private cards in the same order.
+  Only the matching account and phone token can read a card or act on it.
+  The public view shows names, eliminations, phase, deadline, news and the
+  number of choices submitted. Only the finish reveals all rooms and roles.
+- At night the murderer attacks a room, the doctor guards one (no repeats
+  on consecutive nights), the detective learns a room’s occupant and whether
+  they are the murderer, and guests learn a room’s occupant. Actions resolve
+  simultaneously. By day, the most votes evict a player. Ties evict nobody.
+- The guests win by evicting the murderer. The murderer wins with two left
+  or after surviving one day per two starting players, rounded up.
+- Night and discussion with voting default to 45 and 120 seconds respectively.
+  The host can set each to 10–600 seconds before starting. Convex advances
+  when everyone active locks in or the timer expires. Missed actions are
+  skipped. Turn numbers keep advancing across games to reject delayed taps
+  and timers. Reopening keeps seats and settings and clears all cards.
 
 ## Adding a game
 

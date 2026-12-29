@@ -1,4 +1,4 @@
-import { ChessKnight, Smartphone, SquareEqual, WholeWord, type LucideIcon } from "lucide-react";
+import { ChessKnight, Hotel, Smartphone, SquareEqual, WholeWord, type LucideIcon } from "lucide-react";
 
 export type Game = {
   slug: string;
@@ -41,5 +41,13 @@ export const games: Game[] = [
       "Games you play by moving. Put one on a big screen and your phone becomes the controller: lift it to jump, swing it to bowl.",
     icon: Smartphone,
     color: "#8e4ec6",
+  },
+  {
+    slug: "hotel-murder",
+    name: "Hotel Murder",
+    description:
+      "One murderer, a hotel full of suspects. Check in on your phones, act in secret and follow the investigation on one big screen.",
+    icon: Hotel,
+    color: "var(--hotel-rose)",
   },
 ];

@@ -58,6 +58,11 @@
 }
 
 :root {
+  --hotel-rose: #c23c62;
+  --hotel-brass: #ffd486;
+  --hotel-night: #211e49;
+  --hotel-dusk: #625a99;
+  --hotel-paper: #fff5dc;
   --background: #eceef6;
   --foreground: #1d1b3f;
   --card: #f8f9fd;

@@ -38,6 +38,10 @@ Convex project.
   (`eqGuess.ts`, `chess.ts`, `wordGuess.ts`, `dinoRun.ts`, `bowling.ts`) so the server and browser agree. Room codes come
   from `convex/lib/rooms.ts`; room UI from `waiting-room.tsx`, `game-bar.tsx`
   and `room-loader.tsx`.
+- **Hotel Murder** uses `convex/lib/hotelMurder.ts`. Keep the screen public.
+  Require the signed-in seat and its phone token for private cards and actions.
+  Check turn numbers on both actions and timeouts, including after replays.
+  Run `npm test` for changes to the game.
 - **Dino Run must replay the same everywhere.** The server recomputes each
   score from the seed and jump ticks, so `convex/lib/dinoRun.ts` can't use
   `Math.random`, `Math.sin` and the like, or anything outside the run.

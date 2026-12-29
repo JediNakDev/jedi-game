@@ -121,6 +121,10 @@ async function realityDetail(ctx: QueryCtx, match: Doc<"realityHistory">) {
   };
 }
 
+function hotelDetail({ role, room, days, murderer }: Doc<"hotelHistory">) {
+  return { kind: "hotelHistory" as const, role, room, days, murderer };
+}
+
 /** The signed-in player's finished matches across every game, newest first. */
 export const mine = query({
   args: { paginationOpts: paginationOptsValidator },
@@ -145,7 +149,9 @@ export const mine = query({
               ? await chessDetail(ctx, (await ctx.db.get(row.detailId as Id<"chessHistory">))!, userId)
               : game.historyTable === "wordGuessHistory"
                 ? wordGuessDetail((await ctx.db.get(row.detailId as Id<"wordGuessHistory">))!)
-                : await realityDetail(ctx, (await ctx.db.get(row.detailId as Id<"realityHistory">))!);
+                : game.historyTable === "hotelHistory"
+                  ? hotelDetail((await ctx.db.get(row.detailId as Id<"hotelHistory">))!)
+                  : await realityDetail(ctx, (await ctx.db.get(row.detailId as Id<"realityHistory">))!);
         return {
           id: row._id,
           playedAt: row._creationTime,

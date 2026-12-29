@@ -22,6 +22,10 @@ https://jedi-game.vercel.app.
   In Bowling, aim with one slider, hold the ball on your phone, then swing
   and release your thumb. Watch the ball roll down the lane in first person.
   Up to five people bowl side by side.
+- **Hotel Murder.** Host on a shared screen and check in 4–12 players by QR
+  or code. Each phone gets a private room and role. Choose an action at night,
+  then discuss clues and vote by day. The host can set each time limit before
+  starting. The game handles the reveals and timers without a narrator.
 
 ## Features
 

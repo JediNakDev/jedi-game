@@ -125,7 +125,7 @@ function MatchCard({ match, index }: { match: Match; index: number }) {
           </span>
           <span className="font-bold">
             {match.game.name}
-            {d && d.kind !== "wordGuessHistory" && d.kind !== "realityHistory" ? (
+            {d && "opponentName" in d ? (
               <>
                 <span className="font-normal text-muted-foreground"> vs </span>
                 {d.opponentName}
@@ -154,6 +154,10 @@ function MatchCard({ match, index }: { match: Match; index: number }) {
           <WordSummary d={d} />
         ) : d?.kind === "realityHistory" ? (
           <RealitySummary d={d} />
+        ) : d?.kind === "hotelHistory" ? (
+          <p className="text-muted-foreground">
+            {d.role} in room {d.room} · {plural(d.days, "night")} · {d.murderer} was the murderer.
+          </p>
         ) : null}
       </div>
     </li>
