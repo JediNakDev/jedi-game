@@ -45,6 +45,9 @@ The games so far:
 - **Cartridge shelf.** Games are chunky cartridges (`.cart` in `globals.css`)
   in grid view and cartridge spines (`.spine`) in list view. The cartridge is
   the one loud element; everything else stays quiet.
+  Both layouts show the Boardgame, Chess and Reality tags. The tag filter
+  and case-insensitive search intersect. Search matches a substring of the
+  name, description or tag, so `boa` finds Hotel Murder and Werewolf.
 - **Palette.** Paper `#eceef6` and ink `#1d1b3f` in light mode, `#14132a` and
   `#ededf8` in dark. Colors are CSS variables in `globals.css`; never hard-code
   them in components.
@@ -329,27 +332,40 @@ browser.
   code entry open `/games/hotel-murder/CODE`. One seat per signed-in account
   (including guests). The host can check in on a phone too. A random token
   in local storage identifies that browser across reloads.
-- A `hotels` row holds seats and, during play, private cards in the same order.
-  Only the matching account and phone token can read a card or act on it.
-  The public view shows names, eliminations, phase, deadline, news and the
-  number of choices submitted. Only the finish reveals all rooms and roles.
-- At night the murderer attacks a room, the doctor guards one (no repeats
-  on consecutive nights), the detective learns a room’s occupant and whether
-  they are the murderer, and guests learn a room’s occupant. Actions resolve
-  simultaneously. By day, the most votes evict a player. Ties evict nobody.
-- The guests win by evicting the murderer. The murderer wins with two left
-  or after surviving one day per two starting players, rounded up.
-- Night and discussion with voting default to 45 and 120 seconds respectively.
-  The host can set each to 10–600 seconds before starting. Convex advances
-  when everyone active locks in or the timer expires. Missed actions are
-  skipped. Turn numbers keep advancing across games to reject delayed taps
-  and timers. Reopening keeps seats and settings and clears all cards.
-
-The board has one floor per player and three rooms per floor (101–103,
-201–203 and so on). Convex picks a random room on each floor, then shuffles
-the keys independently of roles. Closed doors are vacant. Only lit rooms can
-be targeted. Checked-out rooms show a lock. The shared screen never highlights
-a personal room or choice. Names and roles appear together at the end.
+- The host screen replaces the moderator. A `hotels` row holds seats and
+  private cards in the same order. Only a matching account and phone token
+  can read a card or act on it. A player can hide their card on the phone.
+  The murderer and assistant privately learn each other’s names and rooms.
+- The supplied tutorial transcript omits the setup chart. Suggested defaults
+  open one floor of three rooms per player and deal one initial murder marker
+  per two players, rounded down. Deal one Murderer, add specialists from
+  `convex/lib/hotelMurder.ts` in order while keeping at least one Tourist,
+  then fill remaining seats with Tourists. The host can change floors, markers,
+  specialist roles and timers before starting. Roles and keys shuffle separately.
+  Initial markers and keys come from the same deck without replacement.
+- Day discussion lasts 120 seconds or until every survivor is ready.
+  At dusk, each survivor votes for an unmarked room. A plurality opens it.
+  Ties and missing votes can leave all rooms closed. An empty room gets a
+  marker. A player voted out loses their key and keeps their role secret.
+  Hitting the murderer wins for the innocents. Hitting the Drunk wins for
+  the Drunk alone. Otherwise the murderer's side wins at parity with all
+  other survivors, or after the fourth dusk.
+- At night only the called phones get options. The Drunk can stay or draw a
+  random vacant key. The Locksmith locks one room with no consecutive repeats.
+  The Maid counts survivors on a floor and the Window Cleaner in a column.
+  The Detective checks a survivor's floor. The Assistant checks a floor by
+  player and shares the result with the Murderer, who selects a room during
+  the same call. The Witness watches a floor and learns the relative direction
+  of the murderer's room if the attempt targeted that floor. Tourists sleep.
+  At dawn a lock cancels the attack. Otherwise mark the room as empty or
+  murdered, eliminate an occupant and check parity.
+- The host sees only public events, the floor plan and markers, with no
+  occupancy or night progress. The finish reveals roles and rooms. Each
+  player gets an individual history result. Discussion, dusk (30 seconds)
+  and each night call (20 seconds) are adjustable from 10 to 600 seconds.
+  Expired turns skip missing actions. Turn numbers keep increasing on replay.
+  The previous rules had no markers, so unfinished legacy games go back to
+  check-in with their seats intact. Historical roles still validate.
 
 ## Werewolf
 

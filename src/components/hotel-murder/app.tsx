@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { CircleHelp, MonitorPlay, Smartphone } from "lucide-react";
+import { CircleHelp, MonitorPlay, Smartphone, CirclePlay } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { isRoomCode } from "../../../convex/lib/rooms";
 import { MAX_PLAYERS, roles } from "../../../convex/lib/hotelMurder";
@@ -192,31 +192,48 @@ function Rules({ game }: Props) {
         <DialogDescription>
           Scan the host’s QR code. Use one account per phone. Guest accounts work too.
         </DialogDescription>
-        {game !== "hotel-murder" ? (
+        {game === "werewolf" ? (
           <VillageRules />
         ) : (
           <>
+            <a
+              href="https://www.youtube.com/playlist?app=desktop&list=PLTSYjQBRAScA"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 font-semibold underline underline-offset-4"
+            >
+              <CirclePlay aria-hidden className="size-5" /> Watch the Thai tutorial on YouTube
+            </a>
             <p>
-              Keep your role and room secret. Each floor has three rooms and one guest. Every night, choose a
-              lit room on your phone. There’s one of each special role. Everyone else is a guest.
+              Keep your role and key secret. The host screen runs the game. The murderer and assistant see
+              each other’s names and rooms on their phones. All other room assignments are hidden.
+            </p>
+            <p>
+              <strong>Day.</strong> Discuss clues and propose a room. Tap Ready to vote to end the discussion
+              early when everyone agrees.
+            </p>
+            <p>
+              <strong>Dusk.</strong> Vote for an unmarked room. The most votes open it. Ties spare everyone.
+              An empty room is marked. An occupant is eliminated without revealing their role.
+            </p>
+            <p>
+              <strong>Night.</strong> Watch your phone for a private prompt. The Drunk, Locksmith, Maid,
+              Window Cleaner and Detective act in order, then the murderer’s team acts together, then the
+              Witness. Missing a timer skips your action.
+            </p>
+            <p>
+              <strong>Morning.</strong> A lock stops the attack. Otherwise the target is marked empty or
+              murdered, and an occupant is eliminated. Marked rooms are out of play.
+            </p>
+            <p>
+              The innocents win by voting out the murderer. The Drunk wins alone if voted out. The murderer’s
+              team wins if they equal the other survivors or escape after the fourth dusk.
             </p>
             {Object.entries(roles).map(([name, role]) => (
               <p key={name}>
-                <strong>{name}.</strong> {role.hint}
+                <strong>{name}.</strong> {role}
               </p>
             ))}
-            <p>
-              By day, discuss the clues out loud. Vote on your phone to evict someone. Most votes wins. A tie
-              evicts nobody. Once out, stay quiet.
-            </p>
-            <p>
-              Choices are final. Each phase ends when everyone locks in or time runs out. Missing a turn skips
-              your action.
-            </p>
-            <p>
-              Evict the murderer to win as a team. The murderer wins by reaching the last two or surviving the
-              final vote. There’s one day for every two players, rounded up.
-            </p>
           </>
         )}
       </DialogContent>

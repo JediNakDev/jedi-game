@@ -4,8 +4,8 @@ export const games = {
   "hotel-murder": {
     title: "Hotel Murder",
     min: MIN_PLAYERS,
-    first: "Night",
-    second: "Discussion & vote",
+    first: "Night per role",
+    second: "Discussion",
     headline: "One guest is a killer.",
   },
   werewolf: {

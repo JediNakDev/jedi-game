@@ -23,19 +23,21 @@ This is a personal project, tested on the deployed website with friends and fami
   and release your thumb.
   Watch the ball travel down a longer lane in first person and hook near the pins.
   Up to five people bowl side by side.
-- **Hotel Murder.** Host on a shared screen and check in 4–12 players by QR
-  or code. Each phone gets a private room and role. Choose an action at night,
-  then discuss clues and vote by day. The host can set each time limit before
-  starting. Each player adds one floor with three rooms. Tap a lit bedroom
-  on your phone. The shared board reveals identities at the end.
+- **Hotel Murder.** Find the murderer's room in four days. Discuss clues,
+  vote for a room at dusk and follow private night prompts on 4–12 phones.
+  The shared screen runs the game and tracks the three rooms on each floor.
+  Customize the roles, open floors, initial murder markers and timers before
+  starting. The suggested setup is adjustable because the tutorial transcript
+  omits the printed setup chart. See the [Thai tutorial playlist](https://www.youtube.com/playlist?app=desktop&list=PLTSYjQBRAScA).
 - **Werewolf.** 4–12 players. Hunt with the pack or protect the village.
   Your phone handles night actions and daytime votes without a narrator.
 
 Hotel Murder and Werewolf use one shared screen, a QR code and one account per phone. Guest
-accounts work. The host can set both phase timers before starting.
+accounts work. The host can set the timers before starting.
 
 ## Features
 
+- Filter games by Boardgame, Chess or Reality. Search also matches partial tags like `boa`.
 - Sign in with Google, a username and password, or play as a guest
 - Rooms with a shareable code; the creator starts the game once both players are in
 - Room settings, like requiring every guess to be a true equation or the chess clock

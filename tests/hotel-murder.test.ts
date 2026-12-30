@@ -3,7 +3,7 @@ import { convexTest } from "convex-test";
 import type { Auth } from "convex/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
-import { hotelFloors } from "../convex/lib/hotelMurder";
+import { hotelFloors, roles, accomplice, type Setup } from "../convex/lib/hotelMurder";
 import schema from "../convex/schema";
 
 vi.mock("@convex-dev/auth/server", () => ({
@@ -72,132 +72,211 @@ test("host controls check-in and clocks before play", async () => {
   await expect(host.mutation(game.leave, { code, name: seat.name })).rejects.toThrow("already started");
 });
 
-test("the host, spectators and other phones cannot read cards or act for another player", async () => {
-  const { account, code, phones, screen, start } = await lobby();
+test("the host, spectators and other phones never see occupancy or another player's card", async () => {
+  const { account, phones, screen, start } = await lobby(9);
   await start();
-  const publicView = await screen();
-  expect(publicView.me).toBeNull();
-  expect(publicView.roster).toEqual(
-    phones.map((_, i) => ({ name: "Player " + i, out: false, reveal: null })),
-  );
-  const outsider = await account();
-  for (const client of [outsider, phones[1].client]) {
-    expect((await client.query(game.get, phones[0].key))?.me).toBeNull();
-    await expect(client.mutation(game.act, { ...phones[0].key, turn: 1, target: 101 })).rejects.toThrow(
-      "active players",
+  const pub = await screen();
+  expect(pub).toMatchObject({ phase: "day", me: null, day: 1 });
+  expect(pub).not.toHaveProperty("rooms");
+  expect(pub.roster).toEqual(phones.map((_, i) => ({ name: "Player " + i, out: false, reveal: null })));
+  for (const client of [await account(), phones[1].client]) {
+    expect(await client.query(game.get, phones[0].key)).toEqual({ ...pub, isHost: false });
+    await expect(client.mutation(game.act, { ...phones[0].key, turn: 1, target: 0 })).rejects.toThrow(
+      "active",
     );
   }
-  const cards = await Promise.all(phones.map((p) => p.view()));
-  expect(cards.map((c) => c.me!.role).sort()).toEqual(["Detective", "Doctor", "Guest", "Murderer"]);
-  expect(cards.map((c) => c.me!.room).sort((a, b) => a - b)).toEqual(publicView.rooms);
-  const killer = cards.find((c) => c.me!.role === "Murderer")!;
-  const player = phones[killer.seat];
-  await expect(player.act(1, killer.me!.room)).rejects.toThrow("available");
-  await expect(player.act(1, 999)).rejects.toThrow("available");
-  const target = cards.find((c) => c !== killer)!.me!.room;
-  await player.act(1, target);
-  await expect(player.act(1, target)).rejects.toThrow("locked");
-  expect(await screen()).toEqual({ ...publicView, submitted: 1 });
-  expect((await outsider.query(game.get, { code }))?.me).toBeNull();
+  const cards = await Promise.all(phones.map(async (p) => (await p.view()).me!));
+  expect(cards.map((p) => p.role).sort()).toEqual(Object.keys(roles).sort());
+  for (const p of cards) {
+    const partner = cards.find((q) => q !== p && accomplice(q.role))!;
+    if (accomplice(p.role)) expect(p.clues[0]).toContain("Room " + partner.room);
+    else expect(p.clues).toEqual([]);
+  }
+  await expect(phones[0].act(1, 101)).rejects.toThrow("available");
+  await phones[0].act(1, 0);
+  await expect(phones[0].act(1, 0)).rejects.toThrow("locked");
+  expect(await screen()).toEqual({ ...pub, submitted: 1 });
 });
 
-test.each([4, 5, 6, 7, 9, 12])(
-  "a %i-player hotel has one occupied room on each three-room floor",
-  async (count) => {
-    const { start, screen, phones } = await lobby(count);
+test.each([4, 5, 6, 7, 9, 12])("%i players draw unique keys separate from initial markers", async (count) => {
+  const { phones, screen, start } = await lobby(count);
+  await start();
+  const { marks, setup } = await screen();
+  expect(setup.floors).toBe(count);
+  const floors = hotelFloors(count);
+  expect(floors[0]).toEqual([count * 100 + 1, count * 100 + 2, count * 100 + 3]);
+  expect(marks).toHaveLength(Math.floor(count / 2));
+  const keys = await Promise.all(phones.map(async (p) => (await p.view()).me!.room));
+  const drawn = [...keys, ...marks.map((m) => m.room)];
+  expect(new Set(drawn).size).toEqual(drawn.length);
+  expect(drawn.every((n) => floors.flat().includes(n))).toBe(true);
+  for (const phone of phones) await phone.act(1, 0);
+  await expect(phones[0].act(2, marks[0].room)).rejects.toThrow("available");
+  const options = (await phones[0].view()).me!.action!.options;
+  expect(options).toHaveLength(count * 3 - marks.length);
+  expect(options).toEqual((await phones[1].view()).me!.action!.options);
+});
+
+test("manual setup is host-only, validated, and deals the specified roles", async () => {
+  const { phones, screen, host, code, start } = await lobby(6);
+  const settings = { code, daySeconds: 40, nightSeconds: 10, duskSeconds: 20 };
+  const setup: Setup = { floors: 5, murders: 3, specials: ["Assistant", "Witness", "Window Cleaner"] };
+  await expect(phones[1].client.mutation(game.settings, { ...settings, setup })).rejects.toThrow("host");
+  for (const bad of [
+    { floors: 1 },
+    { floors: 3.5 },
+    { murders: 10 },
+    { murders: -1 },
+    { specials: ["Maid", "Maid"] as const },
+  ]) {
+    await expect(
+      host.mutation(game.settings, {
+        ...settings,
+        setup: { ...setup, ...bad, specials: [...(bad.specials ?? setup.specials)] },
+      }),
+    ).rejects.toThrow();
+  }
+  await expect(host.mutation(game.settings, { ...settings, duskSeconds: 9 })).rejects.toThrow("seconds");
+  await host.mutation(game.settings, { ...settings, setup });
+  await start();
+  expect(await screen()).toMatchObject({ ...settings, setup, customSetup: true });
+  expect((await screen()).marks).toHaveLength(3);
+  const cards = await Promise.all(phones.map(async (p) => (await p.view()).me!.role));
+  expect(cards.sort()).toEqual(["Murderer", ...setup.specials, "Tourist", "Tourist"].sort());
+});
+
+test.each(["Murderer", "Drunk"] as const)(
+  "voting out the %s ends the match immediately, writes results, then clears secrets",
+  async (role) => {
+    const { host, code, phones, screen, start, t } = await lobby(9);
     await start();
-    const { rooms, checkedOut } = await screen();
-    expect(rooms).toHaveLength(count);
-    expect(checkedOut).toEqual([]);
-    const floors = hotelFloors(count);
-    expect(floors).toHaveLength(count);
-    floors.forEach((floor, index) => {
-      const base = 100 * (count - index);
-      expect(floor).toEqual([base + 1, base + 2, base + 3]);
-      expect(floor.filter((n) => rooms.includes(n))).toHaveLength(1);
-    });
-    const vacant = floors[0].find((n) => !rooms.includes(n))!;
-    await expect(phones[0].act(1, vacant)).rejects.toThrow("available");
+    const cards = await Promise.all(phones.map(async (p) => (await p.view()).me!));
+    for (const phone of phones) await phone.act(1, 0);
+    const target = cards.find((p) => p.role === role)!.room;
+    for (const phone of phones) await phone.act(2, target);
+    const final = await screen();
+    expect(final.phase).toBe("finished");
+    expect(final.ending).toBe(role === "Drunk" ? "drunk" : "caught");
+    expect(final.roster.every((p) => p.reveal)).toBe(true);
+    for (const [i, phone] of phones.entries()) {
+      const winner =
+        role === "Drunk"
+          ? cards[i].role === "Drunk"
+          : !["Murderer", "Assistant", "Drunk"].includes(cards[i].role);
+      const { page } = await phone.client.query(api.history.mine, {
+        paginationOpts: { numItems: 5, cursor: null },
+      });
+      expect(page).toMatchObject([
+        { result: winner ? "win" : "loss", detail: { role: cards[i].role, room: cards[i].room } },
+      ]);
+      expect((await phone.view()).me!.won).toBe(winner);
+    }
+    await host.mutation(game.reopen, { code });
+    expect((await phones[0].view()).me).toBeNull();
+    expect((await screen()).marks).toEqual([]);
+    await start();
+    await expect(phones[0].act(1, 0)).rejects.toThrow("ended");
+    const id = await t.run(async (ctx) => (await ctx.db.query("hotels").unique())!._id);
+    await t.mutation(internal.hotelMurder.timeout, { id, turn: 1 });
+    expect(await screen()).toMatchObject({ day: 1, phase: "day", turn: 3, news: [] });
   },
 );
 
-test("a save, private clues, conviction, history and a replay with fresh secrets", async () => {
-  const { host, code, phones, screen, start, t } = await lobby();
+test("ordered night prompts resolve private clues after movement and the Witness watches the attempted attack", async () => {
+  const { phones, screen, start } = await lobby(9);
   await start();
-  const cards = await Promise.all(phones.map((p) => p.view()));
-  const killer = cards.find((c) => c.me!.role === "Murderer")!;
-  const guest = cards.find((c) => c.me!.role === "Guest")!;
-  for (const { me, seat } of cards) {
-    await phones[seat].act(1, ["Murderer", "Doctor"].includes(me!.role) ? guest.me!.room : killer.me!.room);
-  }
+  const cards = await Promise.all(phones.map(async (p) => (await p.view()).me!));
+  const index = (role: string) => cards.findIndex((p) => p.role === role);
+  const phone = (role: string) => phones[index(role)];
+  const read = async (role: string) => (await phone(role).view()).me!;
+  const attack = cards[index("Tourist")].room;
+  const floor = Math.floor(attack / 100);
+  for (const p of phones) await p.act(1, 0);
+  const empty = (await read("Drunk")).action!.options.find((n) => !cards.some((c) => c.room === n))!;
+  for (const p of phones) await p.act(2, empty);
+  expect((await screen()).marks).toContainEqual({ room: empty, kind: "empty" });
+  expect((await read("Tourist")).action).toBeNull();
+  await expect(phone("Murderer").act(3, attack)).rejects.toThrow("available");
+  await phone("Drunk").act(3, 1);
+  const moved = await read("Drunk");
+  expect([...cards.map((p) => p.room), empty]).not.toContain(moved.room);
+  cards[index("Drunk")] = moved;
+  await phone("Locksmith").act(4, attack);
+  await phone("Maid").act(5, floor);
+  expect((await read("Maid")).clues[0]).toContain(
+    `${cards.filter((p) => Math.floor(p.room / 100) === floor).length} survivor`,
+  );
+  await phone("Window Cleaner").act(6, attack % 100);
+  expect((await read("Window Cleaner")).clues[0]).toContain(
+    `${cards.filter((p) => p.room % 100 === attack % 100).length} survivor`,
+  );
+  await phone("Detective").act(7, index("Drunk"));
+  expect((await read("Detective")).clues[0]).toContain("floor " + Math.floor(moved.room / 100));
+  const before = await screen();
+  await phone("Assistant").act(8, index("Tourist"));
+  expect((await read("Murderer")).clues[0]).toContain("floor " + floor);
+  expect(await screen()).toEqual(before);
+  await phone("Murderer").act(8, attack);
+  expect((await screen()).news[0]).toContain("empty");
+  await phone("Witness").act(9, floor);
+  const home = Math.floor(cards[index("Murderer")].room / 100);
+  expect((await read("Witness")).clues[0]).toContain(
+    home > floor ? "higher" : home < floor ? "lower" : "on this floor",
+  );
   expect(await screen()).toMatchObject({
     phase: "day",
-    submitted: 0,
-    news: [expect.stringContaining("stopped")],
+    day: 2,
+    news: [expect.stringContaining("locked"), expect.any(String)],
   });
-  for (const { me, seat } of cards) {
-    const clues = (await phones[seat].view()).me!.clues;
-    expect(clues.join(" ")).toContain(
-      me!.role === "Detective" ? "The murderer!" : me!.role === "Guest" ? "belongs to" : "",
-    );
-    if (me!.role !== "Detective") expect(clues.join(" ")).not.toContain("murderer");
-    await expect(phones[seat].act(2, seat)).rejects.toThrow("available");
-    await phones[seat].act(2, seat === killer.seat ? guest.seat : killer.seat);
-  }
-  const final = await screen();
-  expect(final.ending).toBe("caught");
-  expect(final.roster[killer.seat].reveal?.role).toBe("Murderer");
-  for (const { seat } of cards) {
-    const { page } = await phones[seat].client.query(api.history.mine, {
-      paginationOpts: { numItems: 5, cursor: null },
-    });
-    expect(page).toHaveLength(1);
-    expect(page[0]).toMatchObject({
-      result: seat === killer.seat ? "loss" : "win",
-      detail: { kind: "hotelHistory", role: cards[seat].me!.role },
-    });
-  }
-  await host.mutation(game.reopen, { code });
-  expect((await phones[0].view()).me).toBeNull();
-  expect((await screen()).roster.every((p) => p.reveal === null)).toBe(true);
-  await start();
-  await expect(phones[0].act(1, 101)).rejects.toThrow("ended");
-  const id = await t.run(async (ctx) => (await ctx.db.query("hotels").unique())!._id);
-  await t.mutation(internal.hotelMurder.timeout, { id, turn: 1 });
-  expect(await screen()).toMatchObject({ phase: "night", turn: 3, news: [] });
+  expect((await screen()).marks.some((m) => m.room === attack)).toBe(false);
+  for (const p of phones) await p.act(10, 0);
+  for (const [i, p] of phones.entries()) await p.act(11, cards[i].room);
+  expect((await screen()).news[0]).toContain("Tied");
+  await phone("Drunk").act(12, 0);
+  await expect(phone("Locksmith").act(13, attack)).rejects.toThrow("available");
 });
 
-test("timeouts skip missing actions, eliminated players cannot vote, the killer wins at two", async () => {
-  const { host, code, phones, screen, start, advance } = await lobby();
-  await host.mutation(game.settings, { code, nightSeconds: 10, daySeconds: 15 });
+test("a dusk elimination hides the role, a murder reaches parity and the dead cannot act", async () => {
+  const { phones, screen, start, host, code } = await lobby(6);
+  await host.mutation(game.settings, {
+    code,
+    nightSeconds: 10,
+    daySeconds: 10,
+    setup: { floors: 5, murders: 2, specials: ["Assistant"] },
+  });
   await start();
-  const cards = await Promise.all(phones.map((p) => p.view()));
-  const killer = cards.find((c) => c.me!.role === "Murderer")!;
-  const others = cards.filter((c) => c !== killer);
-  await phones[killer.seat].act(1, others[0].me!.room);
+  const cards = await Promise.all(phones.map(async (p) => (await p.view()).me!));
+  const targets = cards.flatMap((p, i) => (p.role === "Tourist" ? [i] : []));
+  for (const p of phones) await p.act(1, 0);
+  for (const p of phones) await p.act(2, cards[targets[0]].room);
+  expect((await screen()).roster[targets[0]]).toMatchObject({ out: true, reveal: null });
+  await expect(phones[targets[0]].act(3, 1)).rejects.toThrow("active");
+  await phones[cards.findIndex((p) => p.role === "Murderer")].act(3, cards[targets[1]].room);
+  await phones[cards.findIndex((p) => p.role === "Assistant")].act(3, targets[1]);
+  expect(await screen()).toMatchObject({ ending: "alone", phase: "finished" });
+  expect((await screen()).marks).toContainEqual({ kind: "murder", room: cards[targets[1]].room });
+});
+
+test("timeouts skip missed roles, a vacant attack marks empty, and the fourth dusk ends the game", async () => {
+  const { phones, screen, start, host, code, advance } = await lobby();
+  await host.mutation(game.settings, {
+    code,
+    nightSeconds: 10,
+    daySeconds: 10,
+    duskSeconds: 10,
+    setup: { floors: 4, murders: 0, specials: [] },
+  });
+  await start();
+  const cards = await Promise.all(phones.map(async (p) => (await p.view()).me!));
   await advance(10);
-  expect((await screen()).roster[others[0].seat].out).toBe(true);
-  expect((await screen()).checkedOut).toEqual([others[0].me!.room]);
-  await expect(phones[others[0].seat].act(2, killer.seat)).rejects.toThrow("active");
-  await phones[killer.seat].act(2, others[1].seat);
-  await advance(15);
-  expect((await screen()).ending).toBe("alone");
-});
-
-test("ties spare everyone, guards cannot repeat and the last day ends automatically", async () => {
-  const { phones, screen, start, advance } = await lobby();
-  await start();
-  const cards = await Promise.all(phones.map((p) => p.view()));
-  const doctor = cards.find((c) => c.me!.role === "Doctor")!;
-  const guarded = doctor.me!.room;
-  await phones[doctor.seat].act(1, guarded);
-  await advance(45);
-  for (const [i, phone] of phones.entries()) await phone.act(2, (i + 1) % 4);
-  expect((await screen()).news[0]).toContain("tied");
-  await expect(phones[doctor.seat].act(3, guarded)).rejects.toThrow("available");
-  await advance(45);
-  await advance(120);
-  expect((await screen()).ending).toBe("escaped");
+  await advance(10);
+  const empty = hotelFloors(4)
+    .flat()
+    .find((n) => !cards.some((c) => c.room === n))!;
+  await phones[cards.findIndex((p) => p.role === "Murderer")].act(3, empty);
+  expect((await screen()).marks).toEqual([{ kind: "empty", room: empty }]);
+  for (let i = 0; i < 8; i++) await advance(10);
+  expect(await screen()).toMatchObject({ ending: "escaped", phase: "finished", day: 4 });
 });
 
 test("Werewolf never sends a spectator a card or accepts their action", async () => {

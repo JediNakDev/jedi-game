@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { vCall, vMark, vSetup, vSpecial } from "./lib/hotelMurder";
 import { village, wolfRole } from "./lib/werewolf";
 
 // Existing records must still validate. No active game writes this format.
@@ -48,7 +49,8 @@ export const vPlayerColor = v.union(
 /** What a phone's player is doing: waiting, set for the next round, in this one, or out of it. */
 export const vPadState = v.union(v.literal("idle"), v.literal("ready"), v.literal("running"), v.literal("out"));
 
-const vHotelRole = v.union(v.literal("Murderer"), v.literal("Detective"), v.literal("Doctor"), v.literal("Guest"));
+// The last two roles are retained for previous matches and their history.
+const vHotelRole = v.union(v.literal("Murderer"), v.literal("Tourist"), vSpecial, v.literal("Doctor"), v.literal("Guest"));
 
 export default defineSchema({
   users: defineTable({
@@ -189,14 +191,18 @@ export default defineSchema({
     party: v.optional(v.union(village, archivedParty)),
     code: v.string(),
     hostId: v.id("users"),
+    setup: v.optional(vSetup),
+    marks: v.optional(v.array(vMark)),
+    call: v.optional(vCall),
+    duskSeconds: v.optional(v.number()),
     nightSeconds: v.number(),
     daySeconds: v.number(),
-    phase: v.union(v.literal("waiting"), v.literal("night"), v.literal("day"), v.literal("finished")),
+    phase: v.union(v.literal("waiting"), v.literal("night"), v.literal("day"), v.literal("dusk"), v.literal("finished")),
     turn: v.number(),
     day: v.number(),
     deadline: v.optional(v.number()),
     news: v.array(v.string()),
-    ending: v.optional(v.union(v.literal("caught"), v.literal("alone"), v.literal("escaped"))),
+    ending: v.optional(v.union(v.literal("caught"), v.literal("alone"), v.literal("escaped"), v.literal("drunk"))),
     seats: v.array(v.object({ userId: v.id("users"), token: v.string(), name: v.string() })),
     // Parallel to seats during play. No phone receives this array.
     players: v.array(v.object({

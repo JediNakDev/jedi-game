@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "convex/react";
-import { Check, Eye, EyeOff, KeyRound, Moon, Sun } from "lucide-react";
+import { Check, Eye, EyeOff, KeyRound, Moon, Sun, Sunset } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
-import { canVisit, lastDay, roles } from "../../../convex/lib/hotelMurder";
+import { DAYS, roles } from "../../../convex/lib/hotelMurder";
 import { Button } from "@/components/ui/button";
 import { Confetti } from "@/components/confetti";
 import { play } from "@/lib/sound";
@@ -26,7 +26,7 @@ export function Clock({ deadline }: { deadline: number }) {
 }
 
 export function Game({ room, token }: { room: Room; token?: string }) {
-  const { phase, day, roster, deadline, news, submitted, me, rooms } = room;
+  const { phase, day, roster, deadline, news, submitted, me } = room;
   const night = phase === "night";
   const previous = useRef(phase);
   useEffect(() => {
@@ -35,18 +35,24 @@ export function Game({ room, token }: { room: Room; token?: string }) {
   }, [phase, token, night]);
 
   if (phase === "finished") return <Results room={room} screen={!token} />;
-  const title = `${night ? "Night" : "Day"} ${day} of ${lastDay(roster.length)}`;
-  const clock = deadline && <Clock key={deadline} deadline={deadline} />;
-  const progress = `${submitted} of ${rooms.length} ${night ? "actions" : "votes"} locked in`;
+  const dusk = phase === "dusk";
+  const Icon = dusk ? Sunset : night ? Moon : Sun;
+  const title = `${night ? "Night" : dusk ? "Dusk" : "Day"} ${day} of ${DAYS}`;
+  const clock = deadline && <Clock key={room.turn} deadline={deadline} />;
+  const progress = night
+    ? "Only the active players get a prompt."
+    : `${submitted} of ${roster.filter((p) => !p.out).length} ${dusk ? "votes locked in" : "ready to vote"}`;
   const instruction = night
-    ? "Stay quiet. Choose a room on your phone."
-    : "Discuss the clues. Vote on your phone to evict a suspect.";
+    ? "Stay quiet and watch your phone."
+    : dusk
+      ? "Vote for the murderer’s room on your phone."
+      : "Compare clues and propose a room before dusk.";
   if (me && token)
     return (
       <div className="mx-auto grid w-full max-w-md gap-4">
         <div className="flex items-center justify-between text-xl font-bold">
           <span className="flex items-center gap-2">
-            {night ? <Moon /> : <Sun />}
+            <Icon />
             {title}
           </span>
           {clock}
@@ -73,16 +79,27 @@ export function Game({ room, token }: { room: Room; token?: string }) {
           className="anim-rise grid gap-2 rounded-2xl bg-(--hotel-night) p-5 text-(--hotel-paper)"
         >
           <h2 className="flex items-center gap-2 text-2xl font-bold">
-            {night ? <Moon /> : <Sun />}
+            <Icon />
             {title}
           </h2>
           <div className="text-6xl leading-none text-(--hotel-brass)">{clock}</div>
           <p className="text-xl font-semibold">{instruction}</p>
           <p>{progress}</p>
+          <div className="flex gap-1.5" aria-hidden>
+            {Array.from({ length: DAYS }, (_, i) => (
+              <span
+                key={i}
+                className={`h-1.5 flex-1 rounded-full ${i < day ? "bg-(--hotel-brass)" : "bg-(--hotel-paper)/20"}`}
+              />
+            ))}
+          </div>
         </section>
         {token && <p>You’re watching this game. Check in when the hotel reopens.</p>}
         <p className="text-2xl font-bold tracking-tight wrap-anywhere" role="status">
           {news[0] ?? "A murderer has checked in."}
+        </p>
+        <p className="text-sm font-semibold text-muted-foreground">
+          Unmarked rooms may be occupied or empty.
         </p>
         <ul className="flex flex-wrap gap-2" aria-label="Guests">
           {roster.map((p) => (
@@ -113,13 +130,36 @@ function Actions({ room, me, token }: Phone) {
   const act = useMutation(api.hotelMurder.act);
   const { run, busy, alert } = useAction();
   const [choice, setChoice] = useState<number>();
-  const { code, turn, roster, seat } = room;
-  const night = room.phase === "night";
-  const action = night ? roles[me.role].action : "Evict";
-  const label = (target: number) => (night ? `room ${target}` : roster[target].name);
-  const options = night
-    ? room.rooms.filter((n) => canVisit(me.role, me.room, n, me.lastGuard))
-    : roster.flatMap((p, i) => (p.out || i === seat ? [] : [i]));
+  const { code, turn, roster } = room;
+  const { action, role } = me;
+  const vote = room.phase === "dusk";
+  const hint = role in roles ? roles[role as keyof typeof roles] : "";
+  const label = (target: number) => {
+    switch (action?.kind) {
+      case "room":
+        return `Room ${target}`;
+      case "person":
+        return roster[target].name;
+      case "floor":
+        return `Floor ${target}`;
+      case "column":
+        return ["Left · 01", "Center · 02", "Right · 03"][target - 1];
+      case "move":
+        return target ? "Change rooms" : "Stay here";
+      case "ready":
+        return "Ready to vote";
+    }
+  };
+  const submit = (target: number) =>
+    run(async () => {
+      await act({ code, token, turn, target });
+      play("submit");
+    });
+  const select = (target: number) => {
+    setChoice(target);
+    play("tap");
+  };
+  const prompt = vote ? "Vote for the murderer’s room. A tie opens no room." : hint;
   return (
     <>
       {me.clues.length > 0 && (
@@ -129,41 +169,46 @@ function Actions({ room, me, token }: Phone) {
           ))}
         </ul>
       )}
-      {me.choice !== undefined ? (
+      {!action ? (
+        <p role="status">
+          {role === "Tourist"
+            ? "Sleep until morning."
+            : "Wait quietly. Your phone will prompt you when it’s your turn."}
+        </p>
+      ) : action.kind === "ready" ? (
+        <>
+          <p>{hint}</p>
+          <p className="text-muted-foreground">
+            Discuss the clues. When everyone is ready or time runs out, the room vote begins.
+          </p>
+          <Button
+            className="h-12 text-base"
+            disabled={busy || me.choice !== undefined}
+            onClick={() => submit(0)}
+          >
+            {me.choice !== undefined && <Check />} Ready to vote
+          </Button>
+          <HotelBoard room={room} />
+        </>
+      ) : me.choice !== undefined ? (
         <p role="status" className="flex items-center gap-2 font-bold wrap-anywhere">
-          <Check />
-          Locked in · {action} {label(me.choice)}
+          <Check /> Locked in · {label(me.choice)}
         </p>
       ) : (
         <>
-          <p>
-            {night
-              ? roles[me.role].hint
-              : "Talk it over, then vote to evict a suspect. A tie means nobody leaves."}
-          </p>
-          {night ? (
-            <HotelBoard
-              room={room}
-              options={busy ? [] : options}
-              choice={choice}
-              choose={(n) => {
-                setChoice(n);
-                play("tap");
-              }}
-            />
+          <p role="status">{prompt}</p>
+          {action.kind === "room" ? (
+            <HotelBoard room={room} options={busy ? [] : action.options} choice={choice} choose={select} />
           ) : (
-            <div className="grid grid-cols-2 gap-2">
-              {options.map((n) => (
+            <div className={action.kind === "column" ? "grid grid-cols-3 gap-2" : "grid grid-cols-2 gap-2"}>
+              {action.options.map((n) => (
                 <Button
                   key={n}
                   variant={choice === n ? "default" : "outline"}
                   aria-pressed={choice === n}
                   className="h-auto min-h-12 min-w-0 py-2 text-base font-bold whitespace-normal wrap-anywhere"
                   disabled={busy}
-                  onClick={() => {
-                    setChoice(n);
-                    play("tap");
-                  }}
+                  onClick={() => select(n)}
                 >
                   {label(n)}
                 </Button>
@@ -172,24 +217,19 @@ function Actions({ room, me, token }: Phone) {
           )}
           <Button
             disabled={busy || choice === undefined}
-            className="h-auto min-h-13 py-2 text-base whitespace-normal wrap-anywhere"
-            onClick={() =>
-              choice !== undefined &&
-              run(async () => {
-                await act({ code, token, turn, target: choice });
-                play("submit");
-              })
-            }
+            className="h-auto min-h-13 py-2 text-base whitespace-normal wrap-anywhere shadow-lg"
+            onClick={() => choice !== undefined && submit(choice)}
           >
             {choice === undefined
-              ? night
+              ? action.kind === "room"
                 ? "Choose a room"
-                : "Choose a suspect"
-              : `Lock in · ${action} ${label(choice)}`}
+                : "Choose an option"
+              : `${vote ? "Vote" : role === "Murderer" ? "Attack" : role === "Locksmith" ? "Lock" : "Confirm"} · ${label(choice)}`}
           </Button>
-          {alert}
+          {["floor", "column"].includes(action.kind) && <HotelBoard room={room} />}
         </>
       )}
+      {alert}
     </>
   );
 }
@@ -207,16 +247,20 @@ function PrivateCard({ room, me, token }: Phone) {
       >
         {hidden ? (
           <>
-            <span>Show private card</span>
+            <span aria-live="polite">
+              {me.action && me.choice === undefined && room.phase !== "day"
+                ? "Your turn · Show private card"
+                : "Show private card"}
+            </span>
             <Eye />
           </>
         ) : (
           <>
             <span className="min-w-0">
               <span className="block truncate">{roster[seat].name}</span>
-              <strong className="text-2xl">{me.role}</strong>
+              <strong className="block text-xl leading-tight wrap-anywhere">{me.role}</strong>
             </span>
-            <span className="flex items-center gap-2 border-l border-dashed pl-3 text-xl font-bold whitespace-nowrap text-(--hotel-brass)">
+            <span className="flex items-center gap-2 border-l border-dashed pl-3 text-lg font-bold whitespace-nowrap text-(--hotel-brass)">
               <KeyRound size={18} />
               Room {me.room}
             </span>
@@ -233,20 +277,26 @@ function Results({ room, screen }: { room: Room; screen: boolean }) {
   const reopen = useMutation(api.hotelMurder.reopen);
   const { run, busy, alert } = useAction();
   const killer = room.roster.find((p) => p.reveal?.role === "Murderer")!;
-  const caught = room.ending === "caught";
-  const won = room.me && (room.me.role === "Murderer") !== caught;
+  const won = room.me?.won;
+  const result =
+    room.ending === "caught"
+      ? "The innocents win!"
+      : room.ending === "drunk"
+        ? "The Drunk wins alone!"
+        : "The murderer’s side wins!";
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-5">
       {(screen || won) && <Confetti />}
-      <div role="status" className="anim-rise grid gap-2 rounded-3xl bg-(--hotel-night) p-6 text-(--hotel-paper)">
-        <h2 className="text-4xl font-extrabold tracking-tight text-(--hotel-brass)">
-          {caught ? "The guests win!" : "The murderer wins!"}
-        </h2>
+      <div
+        role="status"
+        className="anim-rise grid gap-2 rounded-3xl bg-(--hotel-night) p-6 text-(--hotel-paper)"
+      >
+        <h2 className="text-4xl font-extrabold tracking-tight text-(--hotel-brass)">{result}</h2>
         <p className="text-xl wrap-anywhere">
           {room.news[0]} {killer.name} was the murderer.
         </p>
-        {room.ending === "escaped" && <p>The killer escaped after the final vote.</p>}
-        {room.ending === "alone" && <p>Only two players remain.</p>}
+        {room.ending === "escaped" && <p>The murderer escaped after four days.</p>}
+        {room.ending === "alone" && <p>The murderer’s side has reached parity.</p>}
       </div>
       {screen ? (
         <HotelBoard room={room} />
@@ -258,7 +308,7 @@ function Results({ room, screen }: { room: Room; screen: boolean }) {
                 {p.name}
                 {room.seat === i ? " (you)" : ""}
               </strong>
-              <span className="shrink-0">
+              <span className="text-right">
                 {p.reveal?.role} · Room {p.reveal?.room}
               </span>
             </li>
@@ -266,7 +316,11 @@ function Results({ room, screen }: { room: Room; screen: boolean }) {
         </ul>
       )}
       {screen && (
-        <Button className="h-12 text-lg" disabled={busy} onClick={() => run(() => reopen({ code: room.code }))}>
+        <Button
+          className="h-12 text-lg"
+          disabled={busy}
+          onClick={() => run(() => reopen({ code: room.code }))}
+        >
           Play again in this hotel
         </Button>
       )}

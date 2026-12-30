@@ -16,6 +16,7 @@ import { REALITY_GAMES } from "@/components/reality/games";
 export type Game = {
   slug: string;
   name: string;
+  tag?: "Boardgame" | "Chess" | "Reality";
   description: string;
   icon: LucideIcon;
   /** Cartridge color. */
@@ -31,8 +32,9 @@ export const games: Game[] = [
     icon: SquareEqual,
     color: "#3e63dd",
   },
-  ...VARIANTS.map((variant) => ({
+  ...VARIANTS.map((variant): Game => ({
     slug: `chess/${variant.slug}`,
+    tag: "Chess",
     name: variant.key === "classic" ? "Classic Chess" : variant.name,
     description: variant.tagline,
     icon: variant.key === "classic" ? ChessKnight : ChessRook,
@@ -48,24 +50,28 @@ export const games: Game[] = [
   },
   {
     slug: "reality/dino-run",
+    tag: "Reality",
     ...REALITY_GAMES["dino-run"],
     icon: Footprints,
   },
   {
     slug: "reality/bowling",
+    tag: "Reality",
     ...REALITY_GAMES.bowling,
     icon: Bowling,
   },
   {
     slug: "hotel-murder",
+    tag: "Boardgame",
     name: "Hotel Murder",
     description:
-      "One murderer, a hotel full of suspects. Check in on your phones, act in secret and follow the investigation on one big screen.",
+      "Four days to find the murderer’s room. Compare clues, bluff and vote at dusk with 4–12 phones and one shared screen.",
     icon: Hotel,
     color: "var(--hotel-rose)",
   },
   {
     slug: "werewolf",
+    tag: "Boardgame",
     name: "Werewolf",
     description:
       "Wolves hunt at night. Find the pack before it takes over your village. Play with 4–12 phones and one shared screen.",

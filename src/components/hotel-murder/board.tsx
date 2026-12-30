@@ -1,5 +1,6 @@
-import { Check, KeyRound, LockKeyhole } from "lucide-react";
-import { hotelFloors } from "../../../convex/lib/hotelMurder";
+import { Fragment } from "react";
+import { Check, KeyRound, Skull, DoorOpen, Vote } from "lucide-react";
+import { DAYS, hotelFloors } from "../../../convex/lib/hotelMurder";
 import type { Room } from "./app";
 
 const ink = "var(--hotel-night)";
@@ -54,102 +55,113 @@ type BoardProps = {
 };
 
 export function HotelBoard({ room, options, choice, choose }: BoardProps) {
-  const count = room.roster.length;
-  // Already-running games from the original layout have consecutive 100-series numbers.
-  const legacy = room.rooms.every((n) => n < 200);
-  const numbers = legacy ? Array.from({ length: count }, (_, i) => 101 + i) : hotelFloors(count).flat();
+  const count = room.setup.floors;
+  const floors = hotelFloors(count);
   const day = room.phase === "day";
   return (
     <div
-      className="mx-auto w-full max-w-lg self-center"
-      style={{ maxWidth: `clamp(19rem, ${310 / count}dvh, 32rem)` }}
+      className="mx-auto w-full self-center rounded-lg border-4 border-double border-(--hotel-gilt) bg-(--hotel-felt) p-1.5 text-(--hotel-paper) shadow-lg"
+      style={{ maxWidth: `clamp(20rem, ${350 / count}dvh, 33rem)` }}
     >
-      <div aria-hidden className="flex items-end justify-center gap-1 text-(--hotel-brass)">
-        <div className="h-4 w-1/4 rounded-tl-3xl border-t-4 border-current bg-(--hotel-rose)" />
-        <div className="rounded-t-lg border-x-4 border-t-4 border-current bg-(--hotel-night) px-5 py-1 text-center text-sm font-black tracking-[.22em] sm:text-lg">
-          HOTEL
-        </div>
-        <div className="h-4 w-1/4 rounded-tr-3xl border-t-4 border-current bg-(--hotel-rose)" />
+      <div className="flex items-center justify-center gap-3 py-1.5 text-(--hotel-brass)">
+        <span className="h-px flex-1 bg-current" />
+        <span className="font-serif text-lg font-bold tracking-[.13em]">HOTEL MURDER</span>
+        <span className="h-px flex-1 bg-current" />
       </div>
       <div
         role="group"
         aria-label="Hotel rooms"
-        className="grid grid-cols-3 gap-1 rounded-md border-x-4 border-b-8 border-(--hotel-rose) bg-(--hotel-night) p-1.5 shadow-lg"
+        className="grid grid-cols-[2rem_repeat(3,minmax(0,1fr))] gap-1 border border-(--hotel-gilt) bg-(--hotel-ebony) p-1 sm:grid-cols-[2.6rem_repeat(3,minmax(0,1fr))]"
       >
-        {numbers.map((n) => {
-          const closed = !room.rooms.includes(n);
-          if (closed && !legacy && !room.checkedOut.includes(n)) {
-            return (
-              <div
-                key={n}
-                aria-label={`Room ${n}, vacant`}
-                className="relative grid min-h-12 place-items-center overflow-hidden rounded-sm bg-(--hotel-dusk)/30 text-(--hotel-paper)/65"
-              >
-                <div aria-hidden className="absolute inset-x-0 bottom-0 h-1/6 border-t-2 border-(--hotel-brass)/15 bg-(--hotel-night)/50" />
-                <div className="relative mt-auto grid h-5/6 w-2/5 place-items-center border-2 border-b-0 border-(--hotel-dusk) bg-(--hotel-night) pb-2 text-xs font-bold tabular-nums">
-                  {n}
-                  <span className="absolute right-1 bottom-1/4 size-1 rounded-full bg-(--hotel-brass)/60" />
-                </div>
-              </div>
-            );
-          }
-          const own = choose && room.me?.room === n;
-          const selected = choice === n;
-          const occupant = room.roster.find((p) => p.reveal?.room === n);
-          const className = "relative min-h-12 min-w-0 overflow-hidden rounded-sm text-center text-(--hotel-paper)";
-          const content = (
-            <>
-              <div className={closed ? "opacity-25 grayscale" : ""}>
-                <Bedroom number={n} day={day} />
-              </div>
-              <span className="absolute top-0 left-1/2 -translate-x-1/2 rounded-b-md border-x-2 border-b-2 border-(--hotel-brass) bg-(--hotel-night) px-1.5 text-sm font-extrabold tabular-nums sm:text-base">
-                {n}
-              </span>
-              {closed && (
-                <span className="absolute inset-0 flex items-center justify-center gap-1 pt-3 text-xs font-bold sm:text-base">
-                  <LockKeyhole size={14} />
-                  Out
-                </span>
-              )}
-              {own && (
-                <span className="absolute bottom-0 left-0 flex items-center gap-1 rounded-tr-md bg-(--hotel-brass) px-1 text-xs font-bold text-(--hotel-night)">
-                  <KeyRound size={12} />
-                  You
-                </span>
-              )}
-              {selected && (
-                <span className="absolute inset-0 grid place-items-center border-4 border-(--hotel-brass) bg-(--hotel-night)/30">
-                  <Check className="size-7 rounded-full bg-(--hotel-brass) p-1 text-(--hotel-night)" />
-                </span>
-              )}
-              {occupant && (
-                <span className="block py-1 text-xs font-semibold wrap-anywhere sm:text-sm">
-                  {occupant.name} · {occupant.reveal?.role}
-                </span>
-              )}
-            </>
-          );
-          return choose ? (
-            <button
-              key={n}
-              type="button"
-              disabled={!options?.includes(n)}
-              aria-pressed={selected}
-              aria-label={own ? `${n}, your room` : String(n)}
-              onClick={() => choose(n)}
-              className={
-                className +
-                " enabled:cursor-pointer enabled:hover:ring-2 enabled:hover:ring-inset focus-visible:outline-2 focus-visible:outline-(--hotel-brass) disabled:saturate-50"
-              }
-            >
-              {content}
-            </button>
-          ) : (
-            <div key={n} className={className}>
-              {content}
+        {floors.map((floor, i) => (
+          <Fragment key={floor[0]}>
+            <div className="grid place-content-center border border-(--hotel-gilt)/50 bg-(--hotel-felt) text-center text-(--hotel-paper)">
+              <span className="text-[.55rem] tracking-widest">FL</span>
+              <strong className="font-serif text-lg leading-none">{count - i}</strong>
             </div>
-          );
-        })}
+            {floor.map((n) => {
+              const mark = room.marks.find((m) => m.room === n);
+              const Stamp = mark?.kind === "vote" ? Vote : mark?.kind === "empty" ? DoorOpen : Skull;
+              const label = mark?.kind === "vote" ? "Voted out" : mark?.kind === "empty" ? "Empty" : "Murder";
+              const own = room.phase !== "finished" && room.me?.room === n;
+              const selected = choice === n;
+              const occupant = room.roster.find((p) => p.reveal?.room === n);
+              const className =
+                "relative min-h-12 min-w-0 overflow-hidden rounded-sm border border-(--hotel-gilt)/70 bg-(--hotel-ebony) text-center text-(--hotel-paper)";
+              const content = (
+                <>
+                  <div className={mark ? "opacity-10 grayscale" : "opacity-70"}>
+                    <Bedroom number={n} day={day} />
+                  </div>
+                  <span className="absolute top-0 left-1/2 -translate-x-1/2 rounded-b-md border-x border-b border-(--hotel-gilt) bg-(--hotel-ebony) px-1.5 font-serif text-base leading-6 font-bold tabular-nums sm:text-xl">
+                    {n}
+                  </span>
+                  {mark && (
+                    <span className="absolute inset-x-0 top-6 sm:top-7 flex items-center justify-center">
+                      <span
+                        className={`flex items-center gap-1 rounded px-1 text-xs font-bold ${mark.kind === "murder" ? "bg-(--hotel-felt)" : mark.kind === "vote" ? "bg-(--hotel-copper)" : "bg-(--hotel-teal)"}`}
+                      >
+                        <Stamp size={13} />
+                        {label}
+                      </span>
+                    </span>
+                  )}
+                  {own && (
+                    <span className="absolute bottom-0 left-0 flex items-center gap-1 rounded-tr-md bg-(--hotel-brass) px-1 text-xs font-bold text-(--hotel-night)">
+                      <KeyRound size={12} />
+                      You
+                    </span>
+                  )}
+                  {selected && (
+                    <span className="absolute inset-0 grid place-items-center border-4 border-(--hotel-brass) bg-(--hotel-night)/30">
+                      <Check className="size-7 rounded-full bg-(--hotel-brass) p-1 text-(--hotel-night)" />
+                    </span>
+                  )}
+                  {occupant && (
+                    <span className="block py-1 text-xs font-semibold wrap-anywhere sm:text-sm">
+                      {occupant.name} · {occupant.reveal?.role}
+                    </span>
+                  )}
+                </>
+              );
+              return choose ? (
+                <button
+                  key={n}
+                  type="button"
+                  disabled={!options?.includes(n)}
+                  aria-pressed={selected}
+                  aria-label={mark ? `${n}, ${label}` : own ? `${n}, your room` : String(n)}
+                  onClick={() => choose(n)}
+                  className={
+                    className +
+                    " enabled:cursor-pointer enabled:hover:ring-2 enabled:hover:ring-inset focus-visible:outline-2 focus-visible:outline-(--hotel-brass) disabled:saturate-50"
+                  }
+                >
+                  {content}
+                </button>
+              ) : (
+                <div key={n} className={className}>
+                  {content}
+                </div>
+              );
+            })}
+          </Fragment>
+        ))}
+      </div>
+      <div
+        className="mt-1 flex items-center justify-around border border-(--hotel-gilt) bg-(--hotel-ebony) px-2 py-1.5 text-(--hotel-brass)"
+        aria-label="Day track"
+      >
+        <span className="text-xs font-bold tracking-widest">DAY</span>
+        {Array.from({ length: DAYS }, (_, i) => (
+          <span
+            key={i}
+            aria-current={room.day === i + 1 ? "step" : undefined}
+            className="grid size-7 place-items-center rounded-full border border-(--hotel-gilt) font-serif font-bold aria-[current=step]:bg-(--hotel-brass) aria-[current=step]:text-(--hotel-ebony)"
+          >
+            {["I", "II", "III", "IV"][i]}
+          </span>
+        ))}
       </div>
     </div>
   );
