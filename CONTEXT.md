@@ -6,6 +6,8 @@ project; [AGENTS.md](AGENTS.md) covers rules for coding agents.
 
 ## What this is
 
+This is a personal project, tested on the deployed website with friends and family so everyone can play and share feedback together.
+
 A shelf of small browser games you play against friends. Each game is a
 "cartridge" on the home page. Players sign in with Google, a username and
 password, or as a guest, then create or join a room.
@@ -288,11 +290,13 @@ browser.
   again. A score goes to whoever holds the phone, or the room's creator on
   the keyboard.
 - **Bowling: up to five players, everyone at once.** Lanes stand side by side
-  with a first-person view from the foul line. The camera follows part of
-  the roll unless reduced motion is enabled. Everyone plays at once. Ten frames with the
-  usual scoring, highest score wins. Any phone or the screen can start a game,
-  and someone who joins late waits for the next one. With no phones, the
-  screen's keyboard plays a lane.
+  with a first-person view from the foul line.
+  The pins sit 280 inches away, with spin taking hold over the final 140 inches.
+  The camera follows part of the roll unless reduced motion is enabled.
+  Everyone plays at once.
+  Ten frames with the usual scoring, highest score wins.
+  Any phone or the screen can start a game, and someone who joins late waits for the next one.
+  With no phones, the screen's keyboard plays a lane.
 - **Throwing** (`src/lib/swing.ts`). The ball starts in the center. Aim with
   one slider or the left and right keys. The player holds the ball on the phone,
   swings and lets go. The hardest pull in the last 0.7 seconds sets the speed

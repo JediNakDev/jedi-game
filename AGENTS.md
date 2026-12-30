@@ -22,6 +22,12 @@ Read [CONTEXT.md](CONTEXT.md) first: it holds the tech stack, design
 decisions, data model and game rules. Keep it, this file and README.md up to
 date when you change any of them.
 
+### Project workflow
+
+This is a personal project.
+The owner tests on the deployed website so friends and family can play, test and share feedback together.
+Pushing to `main` is part of that testing workflow and triggers the Vercel deployment.
+
 ### Stack
 
 Next.js 16 App Router, React 19, TypeScript, Convex + Convex Auth v2
@@ -48,6 +54,7 @@ Convex project.
 - **Bowling's physics must also match everywhere.** The server works out each
   throw and the screen replays it, so `convex/lib/bowling.ts` sticks to plain
   arithmetic and `Math.sqrt`, `abs`, `min` and `max`.
+  Keep lane dimensions, spin grip and roll timing shared by the server and screen.
 - **Finished matches write history.** Call `recordResults` (or `recordResult`
   per player when there's more than win, draw or loss) from `convex/history.ts` with a row in the game's own history table. See
   "Match history" in CONTEXT.md.
@@ -71,3 +78,4 @@ Convex project.
 Run `npx tsc --noEmit && npm run lint && npm run build` before pushing, and
 `npx convex dev --once` after changing anything in `convex/`. Chain them with
 `&&` so a failure stops the push.
+If the local Convex check is blocked only by missing deployment credentials or OAuth environment variables, report that limitation and proceed with an explicitly requested push so Vercel can validate using its configured environment.

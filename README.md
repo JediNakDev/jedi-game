@@ -3,6 +3,8 @@
 A shelf of small browser games to play with friends. Live at
 https://jedi-game.vercel.app.
 
+This is a personal project, tested on the deployed website with friends and family so we can play and share feedback together.
+
 ## Games
 
 - **Equation Guess.** Two players each hide a true nine-cell equation, then
@@ -20,7 +22,8 @@ https://jedi-game.vercel.app.
   first is Dino Run: lift the phone, or jump for real, to clear the cacti.
   Up to three people can race on one screen, each with their own color.
   In Bowling, aim with one slider, hold the ball on your phone, then swing
-  and release your thumb. Watch the ball roll down the lane in first person.
+  and release your thumb.
+  Watch the ball travel down a longer lane in first person and hook near the pins.
   Up to five people bowl side by side.
 - **Hotel Murder.** Host on a shared screen and check in 4–12 players by QR
   or code. Each phone gets a private room and role. Choose an action at night,

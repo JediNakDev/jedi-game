@@ -9,9 +9,9 @@ const FULL_RACK = 2 ** ALL_PINS - 1;
 
 // --- The lane, in inches, seen from above ----------------------------------------
 // x is 0 in the middle, y grows from the foul line to the pins. The lane is much
-// shorter than a real one, so it fits on a screen.
+// shorter than a real one, with room to watch the ball travel before it hooks.
 
-export const LANE = { halfWidth: 21, gutter: 9, headPin: 140, end: 184 };
+export const LANE = { halfWidth: 21, gutter: 9, headPin: 280, end: 324 };
 export const BALL_RADIUS = 4.3;
 const PIN_RADIUS = 2.4;
 /** How far a falling pin reaches: it topples across its neighbors rather than sliding past. */
@@ -27,11 +27,13 @@ export const MAX_AIM = 20;
 const STEPS_PER_SECOND = 240;
 export const STEP_MS = 1000 / STEPS_PER_SECOND;
 const DT = 1 / STEPS_PER_SECOND;
-const MAX_STEPS = STEPS_PER_SECOND * 5;
 const SLOWEST = 85;
 const FASTEST = 200;
+// Allow the slowest ball to cross the whole lane, then let the pins settle.
+const MAX_STEPS = STEPS_PER_SECOND * (LANE.end / SLOWEST + 3);
 /** Sideways push of full spin once the ball grips, near the pins. */
 const HOOK = 42;
+const HOOK_DISTANCE = 140;
 /** A ball weighs about four pins. */
 const BALL_MASS = 4.2;
 const BOUNCE = 0.55;
@@ -89,7 +91,7 @@ export function stepRoll(roll: Roll) {
   roll.steps++;
 
   if (!ball.gutter) {
-    const grip = Math.min(1, Math.max(0, ball.y / LANE.headPin));
+    const grip = Math.min(1, Math.max(0, (ball.y - (LANE.headPin - HOOK_DISTANCE)) / HOOK_DISTANCE));
     ball.vx += ball.spin * HOOK * grip * DT;
   }
   ball.x += ball.vx * DT;
