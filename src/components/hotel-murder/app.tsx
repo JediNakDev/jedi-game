@@ -23,7 +23,7 @@ import { Waiting } from "./waiting";
 import { Game } from "./game";
 
 import { games, type PartyGame } from "../../../convex/lib/party";
-import { PartyMatch, PartyRules, PartyArt } from "./party";
+import { VillageMatch, VillageRules, VillageArt } from "./werewolf";
 
 type Props = { game: PartyGame };
 
@@ -78,23 +78,12 @@ function Lobby({ game }: Props) {
     <div className="grid items-center gap-6 md:grid-cols-2 md:gap-12">
       <div
         className="overflow-hidden rounded-3xl text-(--hotel-paper)"
-        style={{
-          background:
-            game === "werewolf"
-              ? "var(--wolf-sky)"
-              : game === "velvet-coup"
-                ? "var(--court-plum)"
-                : "var(--hotel-night)",
-        }}
+        style={{ background: game === "werewolf" ? "var(--wolf-sky)" : "var(--hotel-night)" }}
       >
         <h2 className="px-6 pt-7 text-center text-3xl font-extrabold tracking-tight sm:pt-10 sm:text-5xl">
           {info.headline}
         </h2>
-        {game === "hotel-murder" ? (
-          <Hotel className="mx-auto w-4/5 sm:w-full" />
-        ) : (
-          <PartyArt wolf={game === "werewolf"} />
-        )}
+        {game === "hotel-murder" ? <Hotel className="mx-auto w-4/5 sm:w-full" /> : <VillageArt />}
       </div>
       <div className="flex flex-col gap-5">
         <p className="text-lg leading-snug sm:text-2xl">
@@ -179,9 +168,14 @@ function RoomView({ code, screen, game }: Props & { code: string; screen: boolea
       </div>
     );
   return room.phase === "waiting" ? (
-    <Waiting room={room} token={token} url={`${window.location.origin}${base}/${code}`} exit={() => go(game)} />
+    <Waiting
+      room={room}
+      token={token}
+      url={`${window.location.origin}${base}/${code}`}
+      exit={() => go(game)}
+    />
   ) : room.party ? (
-    <PartyMatch room={room} party={room.party} token={token} />
+    <VillageMatch room={room} party={room.party} token={token} />
   ) : (
     <Game room={room} token={token} />
   );
@@ -199,12 +193,12 @@ function Rules({ game }: Props) {
           Scan the host’s QR code. Use one account per phone. Guest accounts work too.
         </DialogDescription>
         {game !== "hotel-murder" ? (
-          <PartyRules wolf={game === "werewolf"} />
+          <VillageRules />
         ) : (
           <>
             <p>
-              Keep your role and room secret. Each floor has three rooms and one guest. Every night, choose
-              a lit room on your phone. There’s one of each special role. Everyone else is a guest.
+              Keep your role and room secret. Each floor has three rooms and one guest. Every night, choose a
+              lit room on your phone. There’s one of each special role. Everyone else is a guest.
             </p>
             {Object.entries(roles).map(([name, role]) => (
               <p key={name}>
@@ -216,8 +210,8 @@ function Rules({ game }: Props) {
               evicts nobody. Once out, stay quiet.
             </p>
             <p>
-              Choices are final. Each phase ends when everyone locks in or time runs out. Missing a turn skips your
-              action.
+              Choices are final. Each phase ends when everyone locks in or time runs out. Missing a turn skips
+              your action.
             </p>
             <p>
               Evict the murderer to win as a team. The murderer wins by reaching the last two or surviving the

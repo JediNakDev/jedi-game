@@ -6,11 +6,16 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { recordResult } from "./history";
 import { canVisit, deal, MAX_PLAYERS, MAX_SECONDS, MIN_SECONDS, resolve } from "./lib/hotelMurder";
 import { populate, resolveVillage, villageView } from "./lib/werewolf";
-import { seatCourt, resolveCourt, courtView } from "./lib/velvetCoup";
 import { games } from "./lib/party";
 import { newRoomCode } from "./lib/rooms";
 
-type Hotel = Doc<"hotels">;
+type Hotel = Doc<"hotels"> & { party?: Extract<Doc<"hotels">["party"], { kind: "werewolf" }> };
+
+// Keep archived codes reserved, but never serve their rooms or run their timers.
+function playable(hotel: Doc<"hotels"> | null): hotel is Hotel {
+  return !!hotel && (!hotel.party || hotel.party.kind === "werewolf");
+}
+
 const catalog = { slug: "hotel-murder", name: "Hotel Murder", historyTable: "hotelHistory" } as const;
 
 async function user(ctx: QueryCtx) {
@@ -29,7 +34,7 @@ function findHotel(ctx: QueryCtx, code: string) {
 async function access(ctx: QueryCtx, code: string, hostOnly = false) {
   const id = await user(ctx);
   const hotel = await findHotel(ctx, code);
-  if (!hotel) throw new ConvexError("Check the code on the host screen.");
+  if (!playable(hotel)) throw new ConvexError("Check the code on the host screen.");
   if (hostOnly && hotel.hostId !== id) throw new ConvexError("Only the host can do that.");
   return { hotel, id };
 }
@@ -42,13 +47,11 @@ function partyView(hotel: Hotel, seat: number) {
   const { party, phase, seats } = hotel;
   if (!party || phase === "waiting") return null;
   const names = seats.map((s) => s.name);
-  return party.kind === "werewolf"
-    ? villageView(party, names, seat, phase === "night")
-    : courtView(party, names, seat, phase === "night");
+  return villageView(party, names, seat, phase === "night");
 }
 
 export const create = mutation({
-  args: { game: v.optional(v.union(v.literal("werewolf"), v.literal("velvet-coup"), v.literal("hotel-murder"))) },
+  args: { game: v.optional(v.union(v.literal("werewolf"), v.literal("hotel-murder"))) },
   handler: async (ctx, { game }) => {
     const hostId = await user(ctx);
     let code = newRoomCode();
@@ -57,9 +60,9 @@ export const create = mutation({
       code,
       hostId,
       phase: "waiting",
-      party: game && game !== "hotel-murder" ? { kind: game, players: [] } : undefined,
-      nightSeconds: game === "velvet-coup" ? 30 : 45,
-      daySeconds: game === "velvet-coup" ? 45 : 120,
+      party: game === "werewolf" ? { kind: game, players: [] } : undefined,
+      nightSeconds: 45,
+      daySeconds: 120,
       turn: 0,
       day: 0,
       seats: [],
@@ -75,7 +78,7 @@ export const get = query({
   handler: async (ctx, { code, token }) => {
     const id = await user(ctx);
     const hotel = await findHotel(ctx, code);
-    if (!hotel) return null;
+    if (!playable(hotel)) return null;
     const { seats, players, phase, turn, day, deadline, news, ending, nightSeconds, daySeconds } = hotel;
     // A screen never supplies a phone token, even if the host also plays.
     const seat = seats.findIndex((s) => s.userId === id && s.token === token);
@@ -100,7 +103,10 @@ export const get = query({
         reveal: ending ? { room: players[i].room, role: players[i].role } : null,
       })),
       // Keep past room numbers separate from the roster until the reveal.
-      checkedOut: players.filter((p) => p.out).map((p) => p.room).sort((a, b) => a - b),
+      checkedOut: players
+        .filter((p) => p.out)
+        .map((p) => p.room)
+        .sort((a, b) => a - b),
       rooms: players
         .filter((p) => !p.out)
         .map((p) => p.room)
@@ -187,7 +193,7 @@ export const start = mutation({
     const min = games[hotel.party?.kind ?? "hotel-murder"].min;
     const count = hotel.seats.length;
     if (count < min) throw new ConvexError(`Check in at least ${min} players.`);
-    if (hotel.party) hotel.party = hotel.party.kind === "werewolf" ? populate(count) : seatCourt(count);
+    if (hotel.party) hotel.party = populate(count);
     else
       hotel.players = deal(count).map((card, i) => ({
         ...card,
@@ -204,39 +210,20 @@ async function advance(ctx: MutationCtx, hotel: Hotel) {
   const { players, day, party, seats } = hotel;
   if (party) {
     const names = seats.map((s) => s.name);
-    hotel.news.unshift(
-      party.kind === "werewolf"
-        ? resolveVillage(party, names, night, day)
-        : resolveCourt(party, names, night, day),
-    );
-    if (!(party.kind === "werewolf" ? party.winner : party.winners))
-      return await begin(ctx, hotel, night ? "day" : "night", night ? day : day + 1);
+    hotel.news.unshift(resolveVillage(party, names, night, day));
+    if (!party.winner) return await begin(ctx, hotel, night ? "day" : "night", night ? day : day + 1);
     await ctx.db.patch(hotel._id, { phase: "finished", deadline: undefined, party, news: hotel.news });
-    if (party.kind === "werewolf") {
-      const wolves = names.filter((_, i) => party.players[i].role === "Wolf");
-      for (const [i, { role }] of party.players.entries()) {
-        const detail = await ctx.db.insert("werewolfHistory", { gameId: hotel._id, role, nights: day, wolves });
-        const won = (role === "Wolf") === (party.winner === "Pack");
-        await recordResult(
-          ctx,
-          { slug: party.kind, name: games[party.kind].title, historyTable: "werewolfHistory" },
-          detail,
-          seats[i].userId,
-          party.winner === "Draw" ? "draw" : won ? "win" : "loss",
-        );
-      }
-    } else {
-      const winners = party.winners!.map((i) => names[i]);
-      for (const [i, { score }] of party.players.entries()) {
-        const detail = await ctx.db.insert("velvetHistory", { gameId: hotel._id, score, winners });
-        await recordResult(
-          ctx,
-          { slug: party.kind, name: games[party.kind].title, historyTable: "velvetHistory" },
-          detail,
-          seats[i].userId,
-          !party.winners!.includes(i) ? "loss" : winners.length > 1 ? "draw" : "win",
-        );
-      }
+    const wolves = names.filter((_, i) => party.players[i].role === "Wolf");
+    for (const [i, { role }] of party.players.entries()) {
+      const detail = await ctx.db.insert("werewolfHistory", { gameId: hotel._id, role, nights: day, wolves });
+      const won = (role === "Wolf") === (party.winner === "Pack");
+      await recordResult(
+        ctx,
+        { slug: party.kind, name: games[party.kind].title, historyTable: "werewolfHistory" },
+        detail,
+        seats[i].userId,
+        party.winner === "Draw" ? "draw" : won ? "win" : "loss",
+      );
     }
     return;
   }
@@ -244,10 +231,22 @@ async function advance(ctx: MutationCtx, hotel: Hotel) {
   hotel.news.unshift(news);
   if (!ending) return await begin(ctx, hotel, night ? "day" : "night", night ? day : day + 1);
 
-  await ctx.db.patch(hotel._id, { phase: "finished", ending, deadline: undefined, players, news: hotel.news });
+  await ctx.db.patch(hotel._id, {
+    phase: "finished",
+    ending,
+    deadline: undefined,
+    players,
+    news: hotel.news,
+  });
   const murderer = players.find((p) => p.role === "Murderer")!.name;
   for (const [i, { role, room }] of players.entries()) {
-    const detail = await ctx.db.insert("hotelHistory", { gameId: hotel._id, role, room, days: day, murderer });
+    const detail = await ctx.db.insert("hotelHistory", {
+      gameId: hotel._id,
+      role,
+      room,
+      days: day,
+      murderer,
+    });
     const won = (role === "Murderer") === (ending !== "caught");
     await recordResult(ctx, catalog, detail, hotel.seats[i].userId, won ? "win" : "loss");
   }
@@ -263,12 +262,12 @@ export const act = mutation({
     if (hotel.party) {
       const people = hotel.party.players;
       const player = people[seat];
-      if (!player || ("out" in player && player.out)) throw new ConvexError("Only active players can act.");
+      if (!player || player.out) throw new ConvexError("Only active players can act.");
       if (player.choice !== undefined) throw new ConvexError("Already locked in.");
       if (!partyView(hotel, seat)?.private?.options.some((o) => o.target === target))
         throw new ConvexError("Choose an available target.");
       player.choice = target;
-      if (people.every((p) => ("out" in p && p.out) || p.choice !== undefined)) await advance(ctx, hotel);
+      if (people.every((p) => p.out || p.choice !== undefined)) await advance(ctx, hotel);
       else await ctx.db.patch(hotel._id, { party: hotel.party });
       return;
     }
@@ -291,7 +290,8 @@ export const timeout = internalMutation({
   args: { id: v.id("hotels"), turn: v.number() },
   handler: async (ctx, { id, turn }) => {
     const hotel = await ctx.db.get(id);
-    if (hotel?.turn === turn && hotel.deadline && Date.now() >= hotel.deadline) await advance(ctx, hotel);
+    if (playable(hotel) && hotel.turn === turn && hotel.deadline && Date.now() >= hotel.deadline)
+      await advance(ctx, hotel);
   },
 });
 

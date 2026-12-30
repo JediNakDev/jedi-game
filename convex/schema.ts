@@ -1,7 +1,21 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { village, wolfRole } from "./lib/werewolf";
-import { court } from "./lib/velvetCoup";
+
+// Existing records must still validate. No active game writes this format.
+const archivedParty = v.object({
+  kind: v.literal("velvet-coup"),
+  players: v.array(
+    v.object({
+      house: v.number(),
+      score: v.number(),
+      choice: v.optional(v.number()),
+      claim: v.optional(v.number()),
+      report: v.optional(v.string()),
+    }),
+  ),
+  winners: v.optional(v.array(v.number())),
+});
 
 export const vChessVariant = v.union(v.literal("classic"), v.literal("fischerRandom"));
 export const vChessEnd = v.union(
@@ -163,6 +177,7 @@ export default defineSchema({
     nights: v.number(),
     wolves: v.array(v.string()),
   }),
+  // Archived results are excluded from match history and totals.
   velvetHistory: defineTable({
     gameId: v.id("hotels"),
     score: v.number(),
@@ -171,7 +186,7 @@ export default defineSchema({
 
   // Shared party room. Older rooms and Hotel Murder use the original players field.
   hotels: defineTable({
-    party: v.optional(v.union(village, court)),
+    party: v.optional(v.union(village, archivedParty)),
     code: v.string(),
     hostId: v.id("users"),
     nightSeconds: v.number(),

@@ -22,7 +22,6 @@ import type * as lib_hotelMurder from "../lib/hotelMurder.js";
 import type * as lib_party from "../lib/party.js";
 import type * as lib_reality from "../lib/reality.js";
 import type * as lib_rooms from "../lib/rooms.js";
-import type * as lib_velvetCoup from "../lib/velvetCoup.js";
 import type * as lib_werewolf from "../lib/werewolf.js";
 import type * as lib_wordGuess from "../lib/wordGuess.js";
 import type * as lib_words_allowed from "../lib/words/allowed.js";
@@ -52,7 +51,6 @@ declare const fullApi: ApiFromModules<{
   "lib/party": typeof lib_party;
   "lib/reality": typeof lib_reality;
   "lib/rooms": typeof lib_rooms;
-  "lib/velvetCoup": typeof lib_velvetCoup;
   "lib/werewolf": typeof lib_werewolf;
   "lib/wordGuess": typeof lib_wordGuess;
   "lib/words/allowed": typeof lib_words_allowed;

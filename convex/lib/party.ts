@@ -15,12 +15,5 @@ export const games = {
     second: "Discussion & vote",
     headline: "The pack wakes at dusk.",
   },
-  "velvet-coup": {
-    title: "Velvet Coup",
-    min: 3,
-    first: "Claim",
-    second: "Challenge",
-    headline: "Which house do you serve?",
-  },
 };
 export type PartyGame = keyof typeof games;

@@ -3,7 +3,6 @@ import {
   ChessKnight,
   ChessRook,
   Footprints,
-  Crown,
   Hotel,
   MoonStar,
   SquareEqual,
@@ -72,13 +71,5 @@ export const games: Game[] = [
       "Wolves hunt at night. Find the pack before it takes over your village. Play with 4–12 phones and one shared screen.",
     icon: MoonStar,
     color: "var(--wolf-pine)",
-  },
-  {
-    slug: "velvet-coup",
-    name: "Velvet Coup",
-    description:
-      "Claim a royal house, call a bluff and collect the most seals in five rounds. For 3–12 players on phones.",
-    icon: Crown,
-    color: "var(--court-gold)",
   },
 ];

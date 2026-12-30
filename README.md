@@ -30,10 +30,8 @@ This is a personal project, tested on the deployed website with friends and fami
   on your phone. The shared board reveals identities at the end.
 - **Werewolf.** 4–12 players. Hunt with the pack or protect the village.
   Your phone handles night actions and daytime votes without a narrator.
-- **Velvet Coup.** 3–12 players. Claim a royal house, challenge a bluff and
-  collect seals over five rounds in this original card game.
 
-All three use one shared screen, a QR code and one account per phone. Guest
+Hotel Murder and Werewolf use one shared screen, a QR code and one account per phone. Guest
 accounts work. The host can set both phase timers before starting.
 
 ## Features

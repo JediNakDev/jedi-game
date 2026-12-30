@@ -47,7 +47,7 @@ Convex project.
   from `convex/lib/rooms.ts`; room UI from `waiting-room.tsx`, `game-bar.tsx`
   and `room-loader.tsx`.
 - **Phone party games** share `convex/hotelMurder.ts` and the `hotels` table.
-  Rules are in `convex/lib/hotelMurder.ts`, `werewolf.ts` and `velvetCoup.ts`.
+  Rules are in `convex/lib/hotelMurder.ts` and `convex/lib/werewolf.ts`.
   Keep host screens public. Room art must never encode the occupant’s identity.
   Require the signed-in seat and its phone token for private cards and actions.
   Check turn numbers on both actions and timeouts, including after replays.

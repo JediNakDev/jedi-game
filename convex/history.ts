@@ -146,11 +146,17 @@ async function matchDetail(
       const { role, nights, wolves } = (await ctx.db.get(id as Id<"werewolfHistory">))!;
       return { kind: table, role, nights, wolves } as const;
     }
-    case "velvetHistory": {
-      const { score, winners } = (await ctx.db.get(id as Id<"velvetHistory">))!;
-      return { kind: table, score, winners } as const;
-    }
   }
+}
+
+// Filter before pagination so archived matches never use a slot or affect totals.
+async function visibleHistory(ctx: QueryCtx, userId: Id<"users">) {
+  const archived = await ctx.db
+    .query("games")
+    .withIndex("by_slug", (q) => q.eq("slug", "velvet-coup"))
+    .unique();
+  const rows = ctx.db.query("gameHistory").withIndex("by_user", (q) => q.eq("userId", userId));
+  return archived ? rows.filter((q) => q.neq(q.field("gameId"), archived._id)) : rows;
 }
 
 /** The signed-in player's finished matches across every game, newest first. */
@@ -160,11 +166,7 @@ export const mine = query({
     const userId = (await getAuthUserId(ctx)) as Id<"users"> | null;
     if (userId === null) return { page: [], isDone: true, continueCursor: "" };
 
-    const results = await ctx.db
-      .query("gameHistory")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .order("desc")
-      .paginate(paginationOpts);
+    const results = await (await visibleHistory(ctx, userId)).order("desc").paginate(paginationOpts);
 
     const page = await Promise.all(
       results.page.map(async (row) => {
@@ -191,10 +193,7 @@ export const totals = query({
     const counts = { win: 0, draw: 0, loss: 0 };
     const userId = (await getAuthUserId(ctx)) as Id<"users"> | null;
     if (userId === null) return counts;
-    const rows = await ctx.db
-      .query("gameHistory")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .collect();
+    const rows = await (await visibleHistory(ctx, userId)).collect();
     for (const row of rows) if (row.result !== "played") counts[row.result]++;
     return counts;
   },

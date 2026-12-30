@@ -20,7 +20,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function lobby(count = 4, variant?: "werewolf" | "velvet-coup") {
+async function lobby(count = 4, variant?: "werewolf") {
   const t = convexTest(schema, modules);
   async function account() {
     const subject = await t.run((ctx) => ctx.db.insert("users", {}));
@@ -77,7 +77,9 @@ test("the host, spectators and other phones cannot read cards or act for another
   await start();
   const publicView = await screen();
   expect(publicView.me).toBeNull();
-  expect(publicView.roster).toEqual(phones.map((_, i) => ({ name: "Player " + i, out: false, reveal: null })));
+  expect(publicView.roster).toEqual(
+    phones.map((_, i) => ({ name: "Player " + i, out: false, reveal: null })),
+  );
   const outsider = await account();
   for (const client of [outsider, phones[1].client]) {
     expect((await client.query(game.get, phones[0].key))?.me).toBeNull();
@@ -99,22 +101,25 @@ test("the host, spectators and other phones cannot read cards or act for another
   expect((await outsider.query(game.get, { code }))?.me).toBeNull();
 });
 
-test.each([4, 5, 6, 7, 9, 12])("a %i-player hotel has one occupied room on each three-room floor", async (count) => {
-  const { start, screen, phones } = await lobby(count);
-  await start();
-  const { rooms, checkedOut } = await screen();
-  expect(rooms).toHaveLength(count);
-  expect(checkedOut).toEqual([]);
-  const floors = hotelFloors(count);
-  expect(floors).toHaveLength(count);
-  floors.forEach((floor, index) => {
-    const base = 100 * (count - index);
-    expect(floor).toEqual([base + 1, base + 2, base + 3]);
-    expect(floor.filter((n) => rooms.includes(n))).toHaveLength(1);
-  });
-  const vacant = floors[0].find((n) => !rooms.includes(n))!;
-  await expect(phones[0].act(1, vacant)).rejects.toThrow("available");
-});
+test.each([4, 5, 6, 7, 9, 12])(
+  "a %i-player hotel has one occupied room on each three-room floor",
+  async (count) => {
+    const { start, screen, phones } = await lobby(count);
+    await start();
+    const { rooms, checkedOut } = await screen();
+    expect(rooms).toHaveLength(count);
+    expect(checkedOut).toEqual([]);
+    const floors = hotelFloors(count);
+    expect(floors).toHaveLength(count);
+    floors.forEach((floor, index) => {
+      const base = 100 * (count - index);
+      expect(floor).toEqual([base + 1, base + 2, base + 3]);
+      expect(floor.filter((n) => rooms.includes(n))).toHaveLength(1);
+    });
+    const vacant = floors[0].find((n) => !rooms.includes(n))!;
+    await expect(phones[0].act(1, vacant)).rejects.toThrow("available");
+  },
+);
 
 test("a save, private clues, conviction, history and a replay with fresh secrets", async () => {
   const { host, code, phones, screen, start, t } = await lobby();
@@ -125,7 +130,11 @@ test("a save, private clues, conviction, history and a replay with fresh secrets
   for (const { me, seat } of cards) {
     await phones[seat].act(1, ["Murderer", "Doctor"].includes(me!.role) ? guest.me!.room : killer.me!.room);
   }
-  expect(await screen()).toMatchObject({ phase: "day", submitted: 0, news: [expect.stringContaining("stopped")] });
+  expect(await screen()).toMatchObject({
+    phase: "day",
+    submitted: 0,
+    news: [expect.stringContaining("stopped")],
+  });
   for (const { me, seat } of cards) {
     const clues = (await phones[seat].view()).me!.clues;
     expect(clues.join(" ")).toContain(
@@ -191,27 +200,24 @@ test("ties spare everyone, guards cannot repeat and the last day ends automatica
   expect((await screen()).ending).toBe("escaped");
 });
 
-test.each(["werewolf", "velvet-coup"] as const)(
-  "%s never sends a spectator a card or accepts their action",
-  async (variant) => {
-    const { phones, account, screen, code, start } = await lobby(4, variant);
-    await start();
-    const before = await screen();
-    expect(before.party?.private).toBeNull();
-    expect(before.party?.rows.every((p) => p.reveal === null)).toBe(true);
-    const outsider = await account();
-    const first = (await phones[0].view()).party!.private!;
-    expect((await outsider.query(game.get, phones[0].key))?.party?.private).toBeNull();
-    await expect(
-      outsider.mutation(game.act, { ...phones[0].key, turn: 1, target: first.options[0].target }),
-    ).rejects.toThrow("active");
-    await expect(phones[0].act(1, 999)).rejects.toThrow("available");
-    await phones[0].act(1, first.options[0].target);
-    expect(await screen()).toEqual({ ...before, submitted: 1 });
-    await expect(phones[0].act(1, first.options[0].target)).rejects.toThrow("locked");
-    await expect(outsider.mutation(game.reopen, { code })).rejects.toThrow("host");
-  },
-);
+test("Werewolf never sends a spectator a card or accepts their action", async () => {
+  const { phones, account, screen, code, start } = await lobby(4, "werewolf");
+  await start();
+  const before = await screen();
+  expect(before.party?.private).toBeNull();
+  expect(before.party?.rows.every((p) => p.reveal === null)).toBe(true);
+  const outsider = await account();
+  const first = (await phones[0].view()).party!.private!;
+  expect((await outsider.query(game.get, phones[0].key))?.party?.private).toBeNull();
+  await expect(
+    outsider.mutation(game.act, { ...phones[0].key, turn: 1, target: first.options[0].target }),
+  ).rejects.toThrow("active");
+  await expect(phones[0].act(1, 999)).rejects.toThrow("available");
+  await phones[0].act(1, first.options[0].target);
+  expect(await screen()).toEqual({ ...before, submitted: 1 });
+  await expect(phones[0].act(1, first.options[0].target)).rejects.toThrow("locked");
+  await expect(outsider.mutation(game.reopen, { code })).rejects.toThrow("host");
+});
 
 test("Werewolf protects a player, gives only the Seer a reading and records the village win", async () => {
   const { phones, screen, start, host, code } = await lobby(4, "werewolf");
@@ -221,7 +227,8 @@ test("Werewolf protects a player, gives only the Seer a reading and records the 
     victim = cards.indexOf("Villager");
   await expect(phones[wolf].act(1, wolf)).rejects.toThrow("available");
   await expect(phones[victim].act(1, wolf)).rejects.toThrow("available");
-  for (const [i, p] of phones.entries()) await p.act(1, i === victim ? -1 : cards[i] === "Seer" ? wolf : victim);
+  for (const [i, p] of phones.entries())
+    await p.act(1, i === victim ? -1 : cards[i] === "Seer" ? wolf : victim);
   const day = await screen();
   expect(day.phase).toBe("day");
   expect(day.news[0]).toContain("safe");
@@ -232,7 +239,9 @@ test("Werewolf protects a player, gives only the Seer a reading and records the 
   }
   expect((await screen()).party).toMatchObject({ winner: "Village" });
   for (const [i, p] of phones.entries()) {
-    const { page } = await p.client.query(api.history.mine, { paginationOpts: { numItems: 5, cursor: null } });
+    const { page } = await p.client.query(api.history.mine, {
+      paginationOpts: { numItems: 5, cursor: null },
+    });
     expect(page[0]).toMatchObject({
       result: i === wolf ? "loss" : "win",
       detail: { kind: "werewolfHistory", role: cards[i] },
@@ -258,45 +267,55 @@ test("pack members see each other privately, cannot attack each other, and ties 
   expect((await screen()).news[0]).toContain("safe");
 });
 
-test("Velvet Coup exposes challenged bluffs, scores five rounds, then clears the court", async () => {
-  const { host, code, phones, screen, start } = await lobby(3, "velvet-coup");
-  await start();
-  for (let round = 1; round <= 5; round++) {
-    const turn = 2 * round - 1;
-    const first = (await phones[0].view()).party!.private!;
-    const bluff = first.options.find((o) => o.label !== first.card)!;
-    await phones[0].act(turn, bluff.target);
-    await phones[1].act(turn, 1);
-    await phones[2].act(turn, 0);
-    const contest = await screen();
-    expect(contest.party?.rows[0]).toMatchObject({ claim: bluff.label, reveal: null });
-    await expect(phones[0].act(turn + 1, 0)).rejects.toThrow("available");
-    await phones[0].act(turn + 1, -1);
-    await phones[1].act(turn + 1, 0);
-    await phones[2].act(turn + 1, -1);
-    expect((await screen()).party?.rows.map((p) => ("score" in p ? p.score : null))).toEqual([
-      0,
-      round * 6,
-      round * 3,
-    ]);
-  }
-  expect((await screen()).party).toMatchObject({ winners: [1] });
-  const { page } = await phones[1].client.query(api.history.mine, {
-    paginationOpts: { numItems: 5, cursor: null },
+test("archived rooms cannot be opened, played, restarted or advanced by old timers", async () => {
+  const { t, host, code, phones, screen, start } = await lobby();
+  const id = await t.run(async (ctx) => {
+    const hotel = (await ctx.db.query("hotels").unique())!;
+    await ctx.db.patch(hotel._id, {
+      party: { kind: "velvet-coup", players: [] },
+      phase: "night",
+      turn: 1,
+      deadline: Date.now() - 1,
+    });
+    return hotel._id;
   });
-  expect(page[0]).toMatchObject({ result: "win", detail: { kind: "velvetHistory", score: 30 } });
-  await host.mutation(game.reopen, { code });
-  await start();
-  expect((await screen()).party?.rows[0]).toMatchObject({ score: 0, reveal: null, claim: null });
+  await expect(host.mutation(game.create, { game: "velvet-coup" as never })).rejects.toThrow();
+  expect(await screen()).toBeNull();
+  await expect(start()).rejects.toThrow("Check the code");
+  await expect(phones[0].act(1, 0)).rejects.toThrow("Check the code");
+  await expect(host.mutation(game.reopen, { code })).rejects.toThrow("Check the code");
+  await t.mutation(internal.hotelMurder.timeout, { id, turn: 1 });
+  expect((await t.run((ctx) => ctx.db.get(id)))?.turn).toBe(1);
 });
 
-test("missed claims cannot be challenged and an idle court finishes in a draw", async () => {
-  const { phones, screen, start, advance } = await lobby(3, "velvet-coup");
-  await start();
-  for (let round = 1; round <= 5; round++) {
-    await advance(30);
-    await expect(phones[0].act(2 * round, 1)).rejects.toThrow("available");
-    await advance(45);
-  }
-  expect((await screen()).party).toMatchObject({ winners: [0, 1, 2] });
+test("archived records stay out of paginated history and totals without deleting other matches", async () => {
+  const { host, t } = await lobby();
+  await t.run(async (ctx) => {
+    const hotel = (await ctx.db.query("hotels").unique())!;
+    const userId = hotel.hostId;
+    const gameId = await ctx.db.insert("games", {
+      slug: "hotel-murder",
+      name: "Hotel Murder",
+      historyTable: "hotelHistory",
+    });
+    const detailId = await ctx.db.insert("hotelHistory", {
+      gameId: hotel._id,
+      role: "Guest",
+      room: 102,
+      days: 2,
+      murderer: "Bob",
+    });
+    await ctx.db.insert("gameHistory", { userId, gameId, detailId, result: "win" });
+    const archived = await ctx.db.insert("games", {
+      slug: "velvet-coup",
+      name: "Archived",
+      historyTable: "velvetHistory",
+    });
+    const result = await ctx.db.insert("velvetHistory", { gameId: hotel._id, score: 0, winners: [] });
+    await ctx.db.insert("gameHistory", { userId, gameId: archived, detailId: result, result: "loss" });
+  });
+  const { page } = await host.query(api.history.mine, { paginationOpts: { cursor: null, numItems: 1 } });
+  expect(page).toMatchObject([{ game: { slug: "hotel-murder" }, result: "win" }]);
+  expect(await host.query(api.history.totals, {})).toEqual({ win: 1, draw: 0, loss: 0 });
+  expect(await t.run((ctx) => ctx.db.query("gameHistory").collect())).toHaveLength(2);
 });
