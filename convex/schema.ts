@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { vCall, vMark, vSetup, vSpecial } from "./lib/hotelMurder";
+import { vMark, vSetup, vSpecial } from "./lib/hotelMurder";
 import { village, wolfRole } from "./lib/werewolf";
 
 // Existing records must still validate. No active game writes this format.
@@ -54,7 +54,8 @@ const vHotelRole = v.union(v.literal("Murderer"), v.literal("Tourist"), vSpecial
 
 export default defineSchema({
   users: defineTable({
-    // Display name from Google. Password and guest users go by their username.
+    // Display name the player picked, or their Google first name. Without one,
+    // password and guest users go by their username.
     name: v.optional(v.string()),
   }),
 
@@ -193,7 +194,8 @@ export default defineSchema({
     hostId: v.id("users"),
     setup: v.optional(vSetup),
     marks: v.optional(v.array(vMark)),
-    call: v.optional(vCall),
+    // Legacy: the role called during a sequential night. Nights now run in parallel.
+    call: v.optional(v.string()),
     duskSeconds: v.optional(v.number()),
     nightSeconds: v.number(),
     daySeconds: v.number(),

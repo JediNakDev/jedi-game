@@ -13,16 +13,16 @@ import {
   MAX_PLAYERS,
   MAX_SECONDS,
   MIN_SECONDS,
-  nextCall,
   ready,
   setupError,
-  takeAction,
+  share,
   vote,
   vSetup,
   won,
 } from "./lib/hotelMurder";
 import { populate, resolveVillage, villageView } from "./lib/werewolf";
 import { games } from "./lib/party";
+import { MAX_NAME_LENGTH } from "./lib/names";
 import { newRoomCode } from "./lib/rooms";
 
 type Hotel = Doc<"hotels"> & { party?: Extract<Doc<"hotels">["party"], { kind: "werewolf" }> };
@@ -90,7 +90,7 @@ export const create = mutation({
       hostId,
       phase: "waiting",
       party: game === "werewolf" ? { kind: game, players: [] } : undefined,
-      nightSeconds: game === "werewolf" ? 45 : 20,
+      nightSeconds: 45,
       daySeconds: 120,
       turn: 0,
       day: 0,
@@ -138,18 +138,15 @@ export const get = query({
       customSetup: !!hotel.setup,
       marks,
       duskSeconds: hotel.duskSeconds ?? 30,
-      // No public night progress or role names. A count could reveal who just acted.
-      submitted:
-        !hotel.party && phase === "night"
-          ? 0
-          : (hotel.party?.players ?? players).filter((p) => p.choice !== undefined).length,
+      // Every survivor locks something in each phase, so the count never singles out a role.
+      submitted: (hotel.party?.players ?? players).filter((p) => p.choice !== undefined).length,
       me: me
         ? {
             role: me.role,
             room: me.room,
             out: me.out,
             clues: me.clues,
-            action: actionFor(players, seat, phase, hotel.call, setup.floors, marks),
+            action: actionFor(players, seat, phase, setup.floors, marks),
             won: ending ? won(me.role, ending) : undefined,
             choice: me.choice,
           }
@@ -165,7 +162,8 @@ export const join = mutation({
     waiting(hotel);
     const { seats } = hotel;
     name = name.trim();
-    if (!name || name.length > 18) throw new ConvexError("Enter a name up to 18 characters.");
+    if (!name || name.length > MAX_NAME_LENGTH)
+      throw new ConvexError(`Enter a name up to ${MAX_NAME_LENGTH} characters.`);
     if (token.length < 24 || token.length > 80) throw new ConvexError("Reload this page to join.");
     if (seats.some((s) => s.userId === id))
       throw new ConvexError("Already checked in. Use your original phone or a different account.");
@@ -223,7 +221,6 @@ async function begin(
   hotel: Hotel,
   phase: "night" | "day" | "dusk",
   day: number,
-  call?: Hotel["call"],
 ) {
   const turn = hotel.turn + 1;
   const seconds =
@@ -234,7 +231,7 @@ async function begin(
     turn,
     deadline,
     day,
-    call,
+    call: undefined,
     marks: hotel.marks,
     players: hotel.players,
     party: hotel.party,
@@ -295,15 +292,12 @@ async function advance(ctx: MutationCtx, hotel: Hotel) {
     clearChoices(players);
     return await begin(ctx, hotel, "dusk", day);
   }
-  if (night) {
-    const call = nextCall(players, hotel.call);
-    if (call) return await begin(ctx, hotel, "night", day, call);
-  }
-  const { news, ending } = night ? dawn(players, hotel.marks) : vote(players, hotel.marks, day);
+  const floors = (hotel.setup ?? defaultSetup(players.length)).floors;
+  const { news, ending } = night ? dawn(players, floors, hotel.marks, day) : vote(players, hotel.marks, day);
   hotel.news.unshift(`${night ? "Morning" : "Dusk"} ${night ? day + 1 : day} · ${news}`);
   if (!ending) {
     if (night) return await begin(ctx, hotel, "day", day + 1);
-    return await begin(ctx, hotel, "night", day, nextCall(players));
+    return await begin(ctx, hotel, "night", day);
   }
   await ctx.db.patch(hotel._id, {
     phase: "finished",
@@ -349,14 +343,14 @@ export const act = mutation({
     const me = hotel.players[seat];
     if (!me || me.out) throw new ConvexError("Only active players can act.");
     if (me.choice !== undefined) throw new ConvexError("Already locked in.");
-    const { phase, call, players, marks } = hotel;
+    const { phase, players, marks } = hotel;
     if (!marks || phase === "waiting" || phase === "finished") throw new ConvexError("That turn has ended.");
     const floors = (hotel.setup ?? defaultSetup(players.length)).floors;
-    if (!actionFor(players, seat, phase, call, floors, marks)?.options.includes(target))
+    if (!actionFor(players, seat, phase, floors, marks)?.options.includes(target))
       throw new ConvexError("Choose an available target.");
     me.choice = target;
-    if (phase === "night") takeAction(players, seat, target, floors, marks, hotel.day);
-    if (ready(players, phase, call)) await advance(ctx, hotel);
+    if (phase === "night") share(players, seat, target, hotel.day);
+    if (ready(players)) await advance(ctx, hotel);
     else await ctx.db.patch(hotel._id, { players: hotel.players });
   },
 });

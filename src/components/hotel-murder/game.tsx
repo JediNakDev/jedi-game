@@ -39,11 +39,12 @@ export function Game({ room, token }: { room: Room; token?: string }) {
   const Icon = dusk ? Sunset : night ? Moon : Sun;
   const title = `${night ? "Night" : dusk ? "Dusk" : "Day"} ${day} of ${DAYS}`;
   const clock = deadline && <Clock key={room.turn} deadline={deadline} />;
-  const progress = night
-    ? "Only the active players get a prompt."
-    : `${submitted} of ${roster.filter((p) => !p.out).length} ${dusk ? "votes locked in" : "ready to vote"}`;
+  const progress =
+    phase === "day"
+      ? "The room vote opens when the timer runs out."
+      : `${submitted} of ${roster.filter((p) => !p.out).length} ${night ? "locked in" : "votes locked in"}`;
   const instruction = night
-    ? "Stay quiet and watch your phone."
+    ? "Everyone acts at once. Stay quiet and choose on your phone."
     : dusk
       ? "Vote for the murderer’s room on your phone."
       : "Compare clues and propose a room before dusk.";
@@ -147,7 +148,7 @@ function Actions({ room, me, token }: Phone) {
       case "move":
         return target ? "Change rooms" : "Stay here";
       case "ready":
-        return "Ready to vote";
+        return "Asleep";
     }
   };
   const submit = (target: number) =>
@@ -169,31 +170,36 @@ function Actions({ room, me, token }: Phone) {
           ))}
         </ul>
       )}
-      {!action ? (
-        <p role="status">
-          {role === "Tourist"
-            ? "Sleep until morning."
-            : "Wait quietly. Your phone will prompt you when it’s your turn."}
-        </p>
-      ) : action.kind === "ready" ? (
+      {room.phase === "day" ? (
         <>
           <p>{hint}</p>
           <p className="text-muted-foreground">
-            Discuss the clues. When everyone is ready or time runs out, the room vote begins.
+            Discuss the clues. The room vote begins when the timer runs out.
           </p>
+          <HotelBoard room={room} />
+        </>
+      ) : !action ? (
+        <p role="status">Sleep until morning.</p>
+      ) : action.kind === "ready" ? (
+        <>
+          <p>{hint}</p>
           <Button
             className="h-12 text-base"
             disabled={busy || me.choice !== undefined}
             onClick={() => submit(0)}
           >
-            {me.choice !== undefined && <Check />} Ready to vote
+            {me.choice !== undefined && <Check />} {me.choice !== undefined ? "Asleep" : "Sleep"}
           </Button>
-          <HotelBoard room={room} />
         </>
       ) : me.choice !== undefined ? (
-        <p role="status" className="flex items-center gap-2 font-bold wrap-anywhere">
-          <Check /> Locked in · {label(me.choice)}
-        </p>
+        <>
+          <p role="status" className="flex items-center gap-2 font-bold wrap-anywhere">
+            <Check /> Locked in · {label(me.choice)}
+          </p>
+          {!vote && role !== "Assistant" && (
+            <p className="text-muted-foreground">Your result arrives at dawn.</p>
+          )}
+        </>
       ) : (
         <>
           <p role="status">{prompt}</p>

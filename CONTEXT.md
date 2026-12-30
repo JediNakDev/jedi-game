@@ -34,6 +34,7 @@ The games so far:
 | Framework | Next.js 16 (App Router), React 19, TypeScript | Server-rendered shell, client islands for live game state. `cacheComponents` and partial prefetching are on. |
 | Backend | Convex | Realtime queries keep both players' screens in sync with no socket code. Mutations are transactions, so game rules run on the server where nobody can cheat. Scheduled functions run the turn timers. |
 | Auth | Convex Auth v2 (components) | Google OAuth, username + password, and guests. Guests are username-password accounts with generated `guest-xxxxx` credentials, because the anonymous method isn't public. |
+| Names | `users.name`, set by `users.setName` | Everyone can pick the name other players see, from the header. Guests pick one before they start. It is separate from the sign-in username, which never changes. Without one, Google players show their first name and others their username. Rules live in `convex/lib/names.ts`. |
 | UI | Tailwind CSS v4, shadcn/ui (base-nova style on Base UI), Lucide icons | Base UI has no `asChild`: style links with `buttonVariants`. ToggleGroup values are arrays. |
 | Sound | Web Audio API, synthesized in `src/lib/sound.ts` | No audio files to download or license; every effect is a few oscillator notes. |
 | Hosting | Vercel + Vercel-managed Convex | Pushing to `main` deploys. `vercel.json` runs `npx convex deploy --cmd 'npm run build'` so backend and frontend ship together. |
@@ -344,29 +345,33 @@ browser.
   then fill remaining seats with Tourists. The host can change floors, markers,
   specialist roles and timers before starting. Roles and keys shuffle separately.
   Initial markers and keys come from the same deck without replacement.
-- Day discussion lasts 120 seconds or until every survivor is ready.
+- Day discussion has no phone action and always runs its full timer (120 seconds by default).
   At dusk, each survivor votes for an unmarked room. A plurality opens it.
   Ties and missing votes can leave all rooms closed. An empty room gets a
   marker. A player voted out loses their key and keeps their role secret.
   Hitting the murderer wins for the innocents. Hitting the Drunk wins for
   the Drunk alone. Otherwise the murderer's side wins at parity with all
   other survivors, or after the fourth dusk.
-- At night only the called phones get options. The Drunk can stay or draw a
-  random vacant key. The Locksmith locks one room with no consecutive repeats.
-  The Maid counts survivors on a floor and the Window Cleaner in a column.
-  The Detective checks a survivor's floor. The Assistant checks a floor by
-  player and shares the result with the Murderer, who selects a room during
-  the same call. The Witness watches a floor and learns the relative direction
-  of the murderer's room if the attempt targeted that floor. Tourists sleep.
-  At dawn a lock cancels the attack. Otherwise mark the room as empty or
-  murdered, eliminate an occupant and check parity.
+- Every night, all survivors act at the same time on their own phones.
+  The night ends when everyone locks in or its timer runs out.
+  The Drunk can stay or draw a random vacant key. The Locksmith locks one
+  room with no consecutive repeats. The Maid counts survivors on a floor and
+  the Window Cleaner in a column. The Detective checks a survivor's floor.
+  The Witness watches a floor and learns the relative direction of the
+  murderer's room if the attack targeted that floor. Tourists tap Sleep, so
+  an idle phone never reveals a role. The Assistant checks a player's floor
+  and the result reaches the Murderer at once, before the attack is locked.
+  Every other result waits for dawn, which resolves in a fixed order no matter
+  who tapped first: the Drunk moves, then the checks read the new rooms, then
+  a lock cancels the attack. Otherwise mark the room as empty or murdered,
+  eliminate an occupant and check parity.
 - Unopened rooms display just a number. Only a player's phone adds a key
   to their room and a check on their selection. Public markers pair the
   number with a label and icon for empty, murder or voted out.
-- The host sees only public events, the floor plan and markers, with no
-  occupancy or night progress. The finish reveals roles and rooms. Each
+- The host sees only public events, the floor plan, markers and how many
+  survivors have locked in, with no occupancy. The finish reveals roles and rooms. Each
   player gets an individual history result. Discussion, dusk (30 seconds)
-  and each night call (20 seconds) are adjustable from 10 to 600 seconds.
+  and night (45 seconds) are adjustable from 10 to 600 seconds.
   Expired turns skip missing actions. Turn numbers keep increasing on replay.
   The previous rules had no markers, so unfinished legacy games go back to
   check-in with their seats intact. Historical roles still validate.

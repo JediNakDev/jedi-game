@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { KeyRound, Timer, X } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import {
@@ -12,6 +12,7 @@ import {
   type Setup,
 } from "../../../convex/lib/hotelMurder";
 import { games } from "../../../convex/lib/party";
+import { isGuestUsername, MAX_NAME_LENGTH } from "../../../convex/lib/names";
 import { QrCode } from "@/components/reality/qr-code";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,7 +37,10 @@ export function Waiting({
   const join = useMutation(api.hotelMurder.join);
   const leave = useMutation(api.hotelMurder.leave);
   const start = useMutation(api.hotelMurder.start);
-  const [name, setName] = useState("");
+  const viewer = useQuery(api.users.viewer);
+  const [typed, setName] = useState<string | null>(null);
+  // Start from the player's own name, unless it's still a generated guest username.
+  const name = typed ?? (viewer && !isGuestUsername(viewer.name) ? viewer.name : "");
   const full = roster.length >= MAX_PLAYERS;
   const info = games[room.game];
   const hotel = room.game === "hotel-murder";
@@ -45,7 +49,7 @@ export function Waiting({
   const problem = hotel && setupError(room.setup, count);
   const tourists = count - room.setup.specials.length - 1;
   const limits = hotel
-    ? `Day ${room.daySeconds}s · Dusk ${room.duskSeconds}s · Night ${room.nightSeconds}s per role`
+    ? `Day ${room.daySeconds}s · Dusk ${room.duskSeconds}s · Night ${room.nightSeconds}s`
     : `${info.first} ${room.nightSeconds}s · ${info.second} ${room.daySeconds}s`;
   if (token && seat < 0)
     return (
@@ -72,7 +76,7 @@ export function Waiting({
               placeholder="Your name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              maxLength={18}
+              maxLength={MAX_NAME_LENGTH}
               className="h-12 bg-card"
             />
             <Button type="submit" className="h-12 text-base" disabled={busy || !name.trim()}>

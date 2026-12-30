@@ -209,17 +209,17 @@ function Rules({ game }: Props) {
               each other’s names and rooms on their phones. All other room assignments are hidden.
             </p>
             <p>
-              <strong>Day.</strong> Discuss clues and propose a room. Tap Ready to vote to end the discussion
-              early when everyone agrees.
+              <strong>Day.</strong> Discuss clues and propose a room. The vote begins when the discussion
+              timer runs out.
             </p>
             <p>
               <strong>Dusk.</strong> Vote for an unmarked room. The most votes open it. Ties spare everyone.
               An empty room is marked. An occupant is eliminated without revealing their role.
             </p>
             <p>
-              <strong>Night.</strong> Watch your phone for a private prompt. The Drunk, Locksmith, Maid,
-              Window Cleaner and Detective act in order, then the murderer’s team acts together, then the
-              Witness. Missing a timer skips your action.
+              <strong>Night.</strong> Everyone acts at the same time on their own phone. Tourists tap Sleep.
+              Results arrive at dawn, after the Drunk moves. The Assistant’s check reaches the murderer at
+              once. Missing the timer skips your action.
             </p>
             <p>
               <strong>Morning.</strong> A lock stops the attack. Otherwise the target is marked empty or

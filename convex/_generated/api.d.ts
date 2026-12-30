@@ -19,6 +19,7 @@ import type * as lib_chess from "../lib/chess.js";
 import type * as lib_dinoRun from "../lib/dinoRun.js";
 import type * as lib_eqGuess from "../lib/eqGuess.js";
 import type * as lib_hotelMurder from "../lib/hotelMurder.js";
+import type * as lib_names from "../lib/names.js";
 import type * as lib_party from "../lib/party.js";
 import type * as lib_reality from "../lib/reality.js";
 import type * as lib_rooms from "../lib/rooms.js";
@@ -48,6 +49,7 @@ declare const fullApi: ApiFromModules<{
   "lib/dinoRun": typeof lib_dinoRun;
   "lib/eqGuess": typeof lib_eqGuess;
   "lib/hotelMurder": typeof lib_hotelMurder;
+  "lib/names": typeof lib_names;
   "lib/party": typeof lib_party;
   "lib/reality": typeof lib_reality;
   "lib/rooms": typeof lib_rooms;

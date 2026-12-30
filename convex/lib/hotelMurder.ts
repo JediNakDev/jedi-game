@@ -48,18 +48,6 @@ type Player = {
   clues: string[];
 };
 
-export const calls = [
-  "Drunk",
-  "Locksmith",
-  "Maid",
-  "Window Cleaner",
-  "Detective",
-  "Murderer",
-  "Witness",
-] as const;
-export const vCall = v.union(...calls.map((role) => v.literal(role)));
-type Call = (typeof calls)[number];
-type Phase = "day" | "dusk" | "night";
 export type Ending = "caught" | "alone" | "escaped" | "drunk";
 const floorOf = (n: number) => Math.floor(n / 100);
 const columnOf = (n: number) => n % 100;
@@ -129,33 +117,24 @@ export function openRooms(floors: number, marks: Mark[]) {
     .filter((n) => !marks.some((mark) => mark.room === n));
 }
 
-function called(p: Player, call: Call) {
-  return p.role === call || (call === "Murderer" && p.role === "Assistant");
-}
-
-export function nextCall(players: Player[], after?: Call) {
-  return calls
-    .slice(after ? calls.indexOf(after) + 1 : 0)
-    .find((c) => players.some((p) => !p.out && called(p, c)));
-}
-
 export type Action = { kind: "ready" | "room" | "floor" | "column" | "person" | "move"; options: number[] };
 
 // Only return options derived from public facts or the requesting player's own knowledge.
+// Every survivor acts at once each night. Tourists tap Sleep so no phone sits idle.
 export function actionFor(
   players: Player[],
   seat: number,
   phase: string,
-  call: Call | undefined,
   floors: number,
   marks: Mark[],
 ): Action | null {
   const me = players[seat];
   if (!me || me.out) return null;
-  if (phase === "day") return { kind: "ready", options: [0] };
+  // Discussion has no phone action. It always runs its full timer.
+  if (phase === "day") return null;
   const rooms = openRooms(floors, marks);
   if (phase === "dusk") return { kind: "room", options: rooms };
-  if (phase !== "night" || !call || !called(me, call)) return null;
+  if (phase !== "night") return null;
   switch (me.role) {
     case "Murderer":
       return {
@@ -174,15 +153,15 @@ export function actionFor(
       return { kind: "person", options: players.flatMap((p, i) => (!p.out && i !== seat ? [i] : [])) };
     case "Drunk":
       return { kind: "move", options: rooms.length > players.filter((p) => !p.out).length ? [0, 1] : [0] };
+    case "Tourist":
+      return { kind: "ready", options: [0] };
     default:
       return null;
   }
 }
 
-export function ready(players: Player[], phase: Phase, call?: Call) {
-  return players.every(
-    (p) => p.out || (phase === "night" && call && !called(p, call)) || p.choice !== undefined,
-  );
+export function ready(players: Player[]) {
+  return players.every((p) => p.out || p.choice !== undefined);
 }
 
 function parity(players: Player[]) {
@@ -219,63 +198,61 @@ export function vote(players: Player[], marks: Mark[], day: number) {
   return { news, ending };
 }
 
-// Apply a confirmed action once. A partner can read the Assistant's clue before locking in.
-// The murder stays pending until the Witness has acted.
-export function takeAction(
-  players: Player[],
-  seat: number,
-  target: number,
-  floors: number,
-  marks: Mark[],
-  day: number,
-) {
+// The Assistant's floor check reaches the murderer as soon as it's confirmed, so the
+// murderer can use it before locking in an attack. Everything else waits for dawn.
+export function share(players: Player[], seat: number, target: number, day: number) {
   const p = players[seat];
-  const active = players.filter((player) => !player.out);
-  const note = (text: string) => p.clues.unshift(`Night ${day} · ${text}`);
-  const killer = active.find((player) => player.role === "Murderer")!;
-  switch (p.role) {
-    case "Drunk": {
-      if (!target) break;
-      const free = openRooms(floors, marks).filter((n) => !active.some((player) => player.room === n));
-      p.room = shuffle(free)[0];
-      note(`Moved to room ${p.room}.`);
-      break;
-    }
-    case "Locksmith":
-      note(`Locked room ${target}.`);
-      break;
-    case "Maid":
-    case "Window Cleaner": {
-      const floor = p.role === "Maid";
-      const count = active.filter((player) => (floor ? floorOf : columnOf)(player.room) === target).length;
-      note(`${floor ? "Floor" : "Column"} ${target} · ${count} survivor${count === 1 ? "" : "s"}.`);
-      break;
-    }
-    case "Detective":
-    case "Assistant": {
-      const other = players[target];
-      const clue = `${other.name} is on floor ${floorOf(other.room)}.`;
-      note(clue);
-      if (p.role === "Assistant") killer.clues.unshift(`Night ${day} · Assistant · ${clue}`);
-      break;
-    }
-    case "Witness": {
-      const home = floorOf(killer.room);
-      const direction = home === target ? "on this floor" : home > target ? "higher" : "lower";
-      note(
-        !killer.choice || floorOf(killer.choice) !== target
-          ? `Floor ${target} · No attack here.`
-          : `Floor ${target} · The murderer lives ${direction}.`,
-      );
-      break;
-    }
-  }
+  if (p.role !== "Assistant") return;
+  const killer = players.find((player) => player.role === "Murderer")!;
+  const clue = `${players[target].name} is on floor ${floorOf(players[target].room)}.`;
+  p.clues.unshift(`Night ${day} · ${clue}`);
+  killer.clues.unshift(`Night ${day} · Assistant · ${clue}`);
 }
 
-export function dawn(players: Player[], marks: Mark[]) {
+// Resolve a night in a fixed order, whatever order the phones locked in:
+// the Drunk moves, then every check reads the moved rooms, then the attack lands.
+export function dawn(players: Player[], floors: number, marks: Mark[], day: number) {
+  const active = players.filter((p) => !p.out);
   const killer = players.find((p) => p.role === "Murderer")!;
-  const target = killer.choice;
-  const lock = players.find((p) => p.role === "Locksmith" && !p.out);
+  const target = killer.out ? undefined : killer.choice;
+  const note = (p: Player, text: string) => p.clues.unshift(`Night ${day} · ${text}`);
+  const drunk = active.find((p) => p.role === "Drunk");
+  if (drunk?.choice) {
+    const free = openRooms(floors, marks).filter((n) => !active.some((p) => p.room === n));
+    drunk.room = shuffle(free)[0];
+    note(drunk, `Moved to room ${drunk.room}.`);
+  }
+  for (const p of active) {
+    const pick = p.choice;
+    if (pick === undefined) continue;
+    switch (p.role) {
+      case "Locksmith":
+        note(p, `Locked room ${pick}.`);
+        break;
+      case "Maid":
+      case "Window Cleaner": {
+        const floor = p.role === "Maid";
+        const count = active.filter((other) => (floor ? floorOf : columnOf)(other.room) === pick).length;
+        note(p, `${floor ? "Floor" : "Column"} ${pick} · ${count} survivor${count === 1 ? "" : "s"}.`);
+        break;
+      }
+      case "Detective":
+        note(p, `${players[pick].name} is on floor ${floorOf(players[pick].room)}.`);
+        break;
+      case "Witness": {
+        const home = floorOf(killer.room);
+        const direction = home === pick ? "on this floor" : home > pick ? "higher" : "lower";
+        note(
+          p,
+          target === undefined || floorOf(target) !== pick
+            ? `Floor ${pick} · No attack here.`
+            : `Floor ${pick} · The murderer lives ${direction}.`,
+        );
+        break;
+      }
+    }
+  }
+  const lock = active.find((p) => p.role === "Locksmith");
   if (lock) lock.lastGuard = lock.choice;
   clearChoices(players);
   let ending: Ending | undefined;

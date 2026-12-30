@@ -6,6 +6,7 @@ import { useAuthActions } from "@convex-dev/auth/react";
 import { History } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { MusicToggle } from "@/components/music";
+import { NameDialog } from "@/components/name-dialog";
 import { SoundToggle } from "@/components/sound-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { api } from "../../convex/_generated/api";
@@ -32,10 +33,7 @@ export function SiteHeader() {
               <History />
               <span className="hidden sm:inline">Matches</span>
             </Link>
-            <span className="hidden text-muted-foreground sm:inline">
-              {viewer.isGuest ? "Playing as " : "Signed in as "}
-              <span className="font-medium text-foreground">{viewer.name}</span>
-            </span>
+            <NameDialog name={viewer.name} isGuest={viewer.isGuest} />
             <Button variant="ghost" size="sm" onClick={() => void signOut()}>
               Sign out
             </Button>

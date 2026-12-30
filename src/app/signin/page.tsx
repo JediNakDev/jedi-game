@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
-import { useConvexAuth } from "convex/react";
+import { useConvexAuth, useMutation } from "convex/react";
 import {
   useSignInWithUsernamePassword,
   useSignUpWithUsernamePassword,
@@ -15,6 +15,7 @@ import { MusicToggle } from "@/components/music";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { games } from "@/lib/games";
 import { api } from "../../../convex/_generated/api";
+import { cleanName, MAX_NAME_LENGTH } from "../../../convex/lib/names";
 
 const shelfPreview = games.slice(0, 5);
 
@@ -69,6 +70,8 @@ export default function SignInPage() {
   const { signIn: signInWithGoogle } = useSignInWithGoogle(api.auth);
   const { flowError } = useOauth();
   const [redirecting, setRedirecting] = useState(false);
+  const [guestName, setGuestName] = useState<string | null>(null);
+  const setName = useMutation(api.users.setName);
   const pending = signingIn || signingUp || redirecting;
   const googleError = flowError ? (googleErrors[flowError.error] ?? "Google sign-in didn't work. Try again.") : null;
 
@@ -100,8 +103,11 @@ export default function SignInPage() {
     }
   }
 
-  async function playAsGuest() {
+  async function playAsGuest(e: FormEvent) {
+    e.preventDefault();
     setError(null);
+    const picked = cleanName(guestName ?? "");
+    if ("error" in picked) return setError(picked.error);
     setRedirecting(true);
     let started = false;
     for (let attempt = 0; attempt < 3 && !started; attempt++) {
@@ -109,6 +115,8 @@ export default function SignInPage() {
       if (result.status === "complete") started = true;
       else if (result.userError.error !== "USERNAME_TAKEN") break;
     }
+    // The guest can still rename themselves from the header if this fails.
+    if (started) await setName({ name: picked.name }).catch(() => {});
     // Next keeps this page's state for the next visit, so always clear the busy flag.
     setRedirecting(false);
     if (!started) setError("Couldn't start a guest session. Check your connection and try again.");
@@ -154,92 +162,144 @@ export default function SignInPage() {
         <ThemeToggle />
       </div>
 
-      <form
-        onSubmit={onSubmit}
-        style={{ "--delay": "120ms" } as CSSProperties}
-        className="anim-rise flex flex-col gap-5 rounded-2xl bg-card p-6 shadow-[inset_0_0_0_1px_var(--border)] sm:p-8">
-        <div className="flex flex-col">
+      {guestName !== null ? (
+        <form
+          onSubmit={playAsGuest}
+          className="anim-rise flex flex-col gap-5 rounded-2xl bg-card p-6 shadow-[inset_0_0_0_1px_var(--border)] sm:p-8"
+        >
+          <div className="flex flex-col gap-1">
+            <h2 className="text-2xl font-extrabold tracking-tight">Play as a guest</h2>
+            <p className="text-muted-foreground">You can change your name later from the top bar.</p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="guest-name">What should other players call you?</Label>
+            <Input
+              id="guest-name"
+              name="nickname"
+              autoComplete="nickname"
+              autoFocus
+              value={guestName}
+              onChange={(e) => {
+                setGuestName(e.target.value);
+                setError(null);
+              }}
+              maxLength={MAX_NAME_LENGTH}
+              required
+              disabled={pending}
+              className="h-11 text-base md:text-base"
+            />
+          </div>
+          {error ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <Button type="submit" size="lg" disabled={pending || !guestName.trim()} className="h-11 text-base">
+            Start playing
+          </Button>
           <Button
             type="button"
-            variant="outline"
-            size="lg"
+            variant="ghost"
             disabled={pending}
-            onClick={() => void continueWithGoogle()}
-            className="h-11 text-base"
-          >
-            <GoogleMark />
-            Continue with Google
-          </Button>
-        </div>
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          <span className="h-px flex-1 bg-border" />
-          or use a username
-          <span className="h-px flex-1 bg-border" />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="username">Username</Label>
-          <Input
-            id="username"
-            name="username"
-            autoComplete="username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-            disabled={pending}
-            className="h-11 text-base md:text-base"
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="password">Password</Label>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete={isSignIn ? "current-password" : "new-password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            minLength={isSignIn ? undefined : 8}
-            disabled={pending}
-            className="h-11 text-base md:text-base"
-          />
-          {isSignIn ? null : (
-            <p className="text-sm text-muted-foreground">At least 8 characters.</p>
-          )}
-        </div>
-        {(error ?? googleError) ? (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {error ?? googleError}
-          </p>
-        ) : null}
-        <Button type="submit" size="lg" disabled={pending} className="h-11 text-base">
-          {isSignIn ? "Sign in" : "Create account"}
-        </Button>
-        <p className="text-center text-sm text-muted-foreground">
-          {isSignIn ? "New here? " : "Already have an account? "}
-          <button
-            type="button"
-            className="rounded font-semibold text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
             onClick={() => {
-              setMode(isSignIn ? "signUp" : "signIn");
+              setGuestName(null);
               setError(null);
             }}
           >
-            {isSignIn ? "Create an account" : "Sign in"}
-          </button>
-        </p>
-        <p className="-mt-2 text-center text-sm text-muted-foreground">
-          Just want to play?{" "}
-          <button
-            type="button"
-            disabled={pending}
-            className="rounded font-semibold text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring disabled:opacity-50"
-            onClick={() => void playAsGuest()}
-          >
-            Play as guest
-          </button>
-        </p>
-      </form>
+            Back to sign in
+          </Button>
+        </form>
+      ) : (
+        <form
+          onSubmit={onSubmit}
+          style={{ "--delay": "120ms" } as CSSProperties}
+          className="anim-rise flex flex-col gap-5 rounded-2xl bg-card p-6 shadow-[inset_0_0_0_1px_var(--border)] sm:p-8">
+          <div className="flex flex-col">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={pending}
+              onClick={() => void continueWithGoogle()}
+              className="h-11 text-base"
+            >
+              <GoogleMark />
+              Continue with Google
+            </Button>
+          </div>
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />
+            or use a username
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="username">Username</Label>
+            <Input
+              id="username"
+              name="username"
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+              disabled={pending}
+              className="h-11 text-base md:text-base"
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="password">Password</Label>
+            <Input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete={isSignIn ? "current-password" : "new-password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={isSignIn ? undefined : 8}
+              disabled={pending}
+              className="h-11 text-base md:text-base"
+            />
+            {isSignIn ? null : (
+              <p className="text-sm text-muted-foreground">At least 8 characters.</p>
+            )}
+          </div>
+          {(error ?? googleError) ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {error ?? googleError}
+            </p>
+          ) : null}
+          <Button type="submit" size="lg" disabled={pending} className="h-11 text-base">
+            {isSignIn ? "Sign in" : "Create account"}
+          </Button>
+          <p className="text-center text-sm text-muted-foreground">
+            {isSignIn ? "New here? " : "Already have an account? "}
+            <button
+              type="button"
+              className="rounded font-semibold text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+              onClick={() => {
+                setMode(isSignIn ? "signUp" : "signIn");
+                setError(null);
+              }}
+            >
+              {isSignIn ? "Create an account" : "Sign in"}
+            </button>
+          </p>
+          <p className="-mt-2 text-center text-sm text-muted-foreground">
+            Just want to play?{" "}
+            <button
+              type="button"
+              disabled={pending}
+              className="rounded font-semibold text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring disabled:opacity-50"
+              onClick={() => {
+                setError(null);
+                setGuestName("");
+              }}
+            >
+              Play as guest
+            </button>
+          </p>
+        </form>
+      )}
     </main>
   );
 }
