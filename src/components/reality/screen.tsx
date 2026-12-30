@@ -214,7 +214,7 @@ function PairPhone({ code, url, first, max }: { code: string; url: string; first
       <div className="flex min-w-0 flex-col items-start gap-3">
         <h2 className="text-2xl font-extrabold tracking-tight">{first ? "Make your phone the controller" : "Add another player"}</h2>
         <p className="max-w-prose text-muted-foreground">
-          Scan this with your phone&apos;s camera and sign in, with this account or any other. Or open Reality on your
+          Scan this with your phone&apos;s camera and sign in, with this account or any other. Or open the same game on your
           phone and enter <strong className="tracking-[0.12em] text-foreground">{code}</strong>. Up to {max} people can play at once, each with a phone.
         </p>
         <Button

@@ -99,6 +99,8 @@ export const get = query({
         out: players[i]?.out ?? false,
         reveal: ending ? { room: players[i].room, role: players[i].role } : null,
       })),
+      // Keep past room numbers separate from the roster until the reveal.
+      checkedOut: players.filter((p) => p.out).map((p) => p.room).sort((a, b) => a - b),
       rooms: players
         .filter((p) => !p.out)
         .map((p) => p.room)

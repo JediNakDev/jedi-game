@@ -1,4 +1,5 @@
 import { Check, KeyRound, LockKeyhole } from "lucide-react";
+import { hotelFloors } from "../../../convex/lib/hotelMurder";
 import type { Room } from "./app";
 
 const ink = "var(--hotel-night)";
@@ -54,11 +55,15 @@ type BoardProps = {
 
 export function HotelBoard({ room, options, choice, choose }: BoardProps) {
   const count = room.roster.length;
-  const cols = count <= 4 ? 2 : count <= 9 ? 3 : 4;
-  const rows = Math.ceil(count / cols);
+  // Already-running games from the original layout have consecutive 100-series numbers.
+  const legacy = room.rooms.every((n) => n < 200);
+  const numbers = legacy ? Array.from({ length: count }, (_, i) => 101 + i) : hotelFloors(count).flat();
   const day = room.phase === "day";
   return (
-    <div className={`mx-auto w-full self-center ${cols === 2 ? "max-w-lg" : "max-w-2xl"}`}>
+    <div
+      className="mx-auto w-full max-w-lg self-center"
+      style={{ maxWidth: `clamp(19rem, ${310 / count}dvh, 32rem)` }}
+    >
       <div aria-hidden className="flex items-end justify-center gap-1 text-(--hotel-brass)">
         <div className="h-4 w-1/4 rounded-tl-3xl border-t-4 border-current bg-(--hotel-rose)" />
         <div className="rounded-t-lg border-x-4 border-t-4 border-current bg-(--hotel-night) px-5 py-1 text-center text-sm font-black tracking-[.22em] sm:text-lg">
@@ -69,32 +74,35 @@ export function HotelBoard({ room, options, choice, choose }: BoardProps) {
       <div
         role="group"
         aria-label="Hotel rooms"
-        className="grid gap-1 rounded-md border-x-4 border-b-8 border-(--hotel-rose) bg-(--hotel-night) p-1.5 shadow-lg sm:gap-2 sm:p-2"
-        style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))` }}
+        className="grid grid-cols-3 gap-1 rounded-md border-x-4 border-b-8 border-(--hotel-rose) bg-(--hotel-night) p-1.5 shadow-lg"
       >
-        {Array.from({ length: rows * cols }, (_, index) => {
-          const n = 101 + index;
-          if (index >= count)
+        {numbers.map((n) => {
+          const closed = !room.rooms.includes(n);
+          if (closed && !legacy && !room.checkedOut.includes(n)) {
             return (
               <div
                 key={n}
-                aria-hidden
-                className="grid place-items-center bg-(--hotel-dusk)/40 text-(--hotel-brass)"
+                aria-label={`Room ${n}, vacant`}
+                className="relative grid min-h-12 place-items-center overflow-hidden rounded-sm bg-(--hotel-dusk)/30 text-(--hotel-paper)/65"
               >
-                <KeyRound />
+                <div aria-hidden className="absolute inset-x-0 bottom-0 h-1/6 border-t-2 border-(--hotel-brass)/15 bg-(--hotel-night)/50" />
+                <div className="relative mt-auto grid h-5/6 w-2/5 place-items-center border-2 border-b-0 border-(--hotel-dusk) bg-(--hotel-night) pb-2 text-xs font-bold tabular-nums">
+                  {n}
+                  <span className="absolute right-1 bottom-1/4 size-1 rounded-full bg-(--hotel-brass)/60" />
+                </div>
               </div>
             );
-          const closed = !room.rooms.includes(n);
+          }
           const own = choose && room.me?.room === n;
           const selected = choice === n;
           const occupant = room.roster.find((p) => p.reveal?.room === n);
-          const className = "relative min-w-0 overflow-hidden rounded-sm text-center text-(--hotel-paper)";
+          const className = "relative min-h-12 min-w-0 overflow-hidden rounded-sm text-center text-(--hotel-paper)";
           const content = (
             <>
               <div className={closed ? "opacity-25 grayscale" : ""}>
                 <Bedroom number={n} day={day} />
               </div>
-              <span className="absolute top-0 left-1/2 -translate-x-1/2 rounded-b-md border-x-2 border-b-2 border-(--hotel-brass) bg-(--hotel-night) px-1.5 text-sm font-extrabold tabular-nums sm:text-xl">
+              <span className="absolute top-0 left-1/2 -translate-x-1/2 rounded-b-md border-x-2 border-b-2 border-(--hotel-brass) bg-(--hotel-night) px-1.5 text-sm font-extrabold tabular-nums sm:text-base">
                 {n}
               </span>
               {closed && (

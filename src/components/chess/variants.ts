@@ -15,18 +15,18 @@ export const VARIANTS: Variant[] = [
     key: "classic",
     slug: "classic",
     name: "Classic",
-    tagline: "The game as you know it.",
+    tagline: "Play a friend from the standard starting position. Choose your clock and how much time each move adds.",
     description: "Standard chess from the usual starting position, with castling, en passant and promotion.",
-    color: "#f76b15",
+    color: "var(--player-orange)",
   },
   {
     key: "fischerRandom",
     slug: "fischer-random",
     name: "Fischer Random",
-    tagline: "Same rules, shuffled back row.",
+    tagline: "Play Chess960 with a friend. Both sides start with the same shuffled back row, drawn from 960 positions.",
     description:
       "Also called Chess960. The pieces behind the pawns start in one of 960 shuffled orders, the same for both sides, so opening theory goes out the window.",
-    color: "#8e4ec6",
+    color: "var(--player-red)",
   },
 ];
 

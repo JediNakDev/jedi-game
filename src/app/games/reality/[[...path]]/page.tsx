@@ -7,7 +7,7 @@ export const metadata = { title: "Reality | Jedi Games" };
 
 const fallback = <div className="min-h-96" aria-busy="true" />;
 
-// One page for the shelf (/games/reality), each room's screen
+// One page for the motion game lobbies, each room's screen
 // (/games/reality/CODE/screen) and its controller (/games/reality/CODE).
 export default function RealityPage() {
   return (

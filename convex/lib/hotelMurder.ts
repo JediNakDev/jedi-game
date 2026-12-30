@@ -23,6 +23,14 @@ export function canVisit(role: Role, own: number, target: number, lastGuard?: nu
   return role === "Doctor" ? target !== lastGuard : target !== own;
 }
 
+/** Top floor first, with one floor per player. */
+export function hotelFloors(count: number) {
+  return Array.from({ length: count }, (_, i) => {
+    const base = (count - i) * 100;
+    return [base + 1, base + 2, base + 3];
+  });
+}
+
 /** Rooms and roles are dealt independently. Never sort the public roster by either. */
 export function deal(count: number) {
   function shuffle<T>(items: T[]) {
@@ -33,7 +41,8 @@ export function deal(count: number) {
     return items;
   }
   const deck = shuffle<Role>(["Murderer", "Detective", "Doctor", ...Array<Role>(count - 3).fill("Guest")]);
-  const rooms = shuffle(Array.from({ length: count }, (_, i) => 101 + i));
+  // Only occupied rooms are targets. Keep the same number of choices as players.
+  const rooms = shuffle(hotelFloors(count).map((floor) => floor[Math.floor(Math.random() * floor.length)]));
   return deck.map((role, i) => ({ role, room: rooms[i] }));
 }
 

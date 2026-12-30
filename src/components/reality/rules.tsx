@@ -30,7 +30,7 @@ export function RulesButton({ game }: { game?: RealityGame }) {
           </DialogDescription>
         </DialogHeader>
         <Section title="Pairing a phone">
-          <li>Scan the code on the screen, or open Reality on your phone and enter the room code.</li>
+          <li>Scan the code on the screen, or open the same game on your phone and enter the room code.</li>
           <li>Sign in on the phone with the same account, another account, or as a guest.</li>
           <li>Pick one of nine colors. No two players can have the same one.</li>
           <li>Tap Use this phone, and allow motion if your browser asks.</li>

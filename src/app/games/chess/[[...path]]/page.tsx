@@ -7,7 +7,7 @@ export const metadata = { title: "Chess | Jedi Games" };
 
 const fallback = <div className="min-h-96" aria-busy="true" />;
 
-// One page for the variant picker (/games/chess), each variant's lobby
+// One page for both chess lobbies
 // (/games/chess/classic) and every room (/games/chess/CODE).
 export default function ChessPage() {
   return (

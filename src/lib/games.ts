@@ -1,13 +1,18 @@
 import {
+  Bowling,
   ChessKnight,
+  ChessRook,
+  Footprints,
   Crown,
   Hotel,
   MoonStar,
-  Smartphone,
   SquareEqual,
   WholeWord,
   type LucideIcon,
 } from "lucide-react";
+
+import { VARIANTS } from "@/components/chess/variants";
+import { REALITY_GAMES } from "@/components/reality/games";
 
 export type Game = {
   slug: string;
@@ -27,14 +32,13 @@ export const games: Game[] = [
     icon: SquareEqual,
     color: "#3e63dd",
   },
-  {
-    slug: "chess",
-    name: "Chess",
-    description:
-      "Real-time chess against a friend, on a clock you pick. Play the classic setup or Fischer Random, where the back row is shuffled.",
-    icon: ChessKnight,
-    color: "#f76b15",
-  },
+  ...VARIANTS.map((variant) => ({
+    slug: `chess/${variant.slug}`,
+    name: variant.key === "classic" ? "Classic Chess" : variant.name,
+    description: variant.tagline,
+    icon: variant.key === "classic" ? ChessKnight : ChessRook,
+    color: variant.color,
+  })),
   {
     slug: "word-guess",
     name: "Word Guess",
@@ -44,12 +48,14 @@ export const games: Game[] = [
     color: "#30a46c",
   },
   {
-    slug: "reality",
-    name: "Reality",
-    description:
-      "Games you play by moving. Put one on a big screen and your phone becomes the controller: lift it to jump, swing it to bowl.",
-    icon: Smartphone,
-    color: "#8e4ec6",
+    slug: "reality/dino-run",
+    ...REALITY_GAMES["dino-run"],
+    icon: Footprints,
+  },
+  {
+    slug: "reality/bowling",
+    ...REALITY_GAMES.bowling,
+    icon: Bowling,
   },
   {
     slug: "hotel-murder",

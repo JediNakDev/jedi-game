@@ -16,14 +16,13 @@ The games so far:
 
 - **Equation Guess** (slug and code name `eq-guess`), heavily inspired by the
   final game of *The Devil's Plan* season 3.
-- **Chess** (slug `chess`), real-time on a clock, in two variants: Classic and
-  Fischer Random (Chess960).
+- **Classic Chess** and **Fischer Random** (Chess960) share a clock and
+  room system. Each has a cartridge on the home page.
 - **Word Guess** (slug `word-guess`), a solo five-letter word puzzle with a
   daily word, in the style of the popular daily word games but with its own
   name, look and word lists.
-- **Reality** (slug `reality`), a shelf of games played by moving, with a
-  phone as the controller for a bigger screen: Dino Run, in the style of the
-  browser's offline dinosaur game but with its own art, and Bowling.
+- **Dino Run** and **Bowling** each open directly from home and share
+  the Reality phone controller and big-screen room system.
 - **Hotel Murder** (slug `hotel-murder`), a social deduction game with one
   shared screen and private actions on 4–12 phones.
 - **Werewolf** (`werewolf`), a village against a hidden pack on 4–12 phones.
@@ -100,9 +99,9 @@ to a full or started room see a notice instead.
   `EqGuessApp`, with the same title bar (`GameBar`), "?" rules dialog and (in
   a room) settings button. Moving between lobby and room uses
   `history.pushState`, which Next.js syncs with `usePathname`, so no page
-  loads from the server. Chess adds a level: `/games/chess` picks a variant,
-  `/games/chess/classic` or `/games/chess/fischer-random` sets the clock and
-  makes a room, and `/games/chess/CODE` is the room.
+  loads from the server. The home page links directly to `/games/chess/classic`
+  and `/games/chess/fischer-random` for clock setup or joining by code.
+  Both use `/games/chess/CODE` for rooms. The old `/games/chess` opens Classic.
 - **Shared room pieces.** `src/components/waiting-room.tsx` (code, invite
   link, player slots, Start/Join), `game-bar.tsx`, `room-loader.tsx` (the
   slot-machine loader; each game passes its own symbols) and `confetti.tsx`
@@ -255,7 +254,11 @@ browser.
   daily words only. A streak counts days in a row won and stays alive until
   a day is missed.
 
-## Reality
+## Dino Run and Bowling
+
+- The shelf links to `/games/reality/dino-run` and `/games/reality/bowling`.
+  Each lobby offers a host button and a phone pairing form. The old
+  `/games/reality` link still accepts codes for either game.
 
 - **The URL decides a device's part.** `/games/reality/CODE/screen` is the big
   screen, only for the account that made the room. `/games/reality/CODE` is
@@ -318,7 +321,7 @@ browser.
   finished all ten frames get a place and a line in the history.
 - **Adding a Reality game:** add its key to `vRealityGame`, its limit to
   `MAX_PLAYERS`, an entry to `src/components/reality/games.ts`, its art to
-  `shelf.tsx`, its rules to `convex/lib/` and `rules.tsx`, its screen to
+  `lobby.tsx`, a cartridge in `src/lib/games.ts`, its rules to `convex/lib/` and `rules.tsx`, its screen to
   `screen.tsx` and its controller to `pad.tsx`. End rounds with `finishRound`
   in `convex/reality.ts`, which handles places, wins and history.
 
@@ -344,9 +347,11 @@ browser.
   skipped. Turn numbers keep advancing across games to reject delayed taps
   and timers. Reopening keeps seats and settings and clears all cards.
 
-The shared board and night action picker use the same numbered bedrooms.
-Only a phone can highlight its owner’s room or a selected target. Dark rooms
-are out. Public names and roles appear on the board at the end.
+The board has one floor per player and three rooms per floor (101–103,
+201–203 and so on). Convex picks a random room on each floor, then shuffles
+the keys independently of roles. Closed doors are vacant. Only lit rooms can
+be targeted. Checked-out rooms show a lock. The shared screen never highlights
+a personal room or choice. Names and roles appear together at the end.
 
 ## Werewolf and Velvet Coup
 

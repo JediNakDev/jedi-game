@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { newRoomCode } from "../../../convex/lib/rooms";
@@ -10,7 +10,7 @@ import { GameBar } from "@/components/game-bar";
 import { RoomLoader } from "@/components/room-loader";
 import { errorText } from "@/lib/errors";
 import { play } from "@/lib/sound";
-import { ChessHome, ChessLobby } from "./lobby";
+import { ChessLobby } from "./lobby";
 import { PieceSvg } from "./pieces";
 import { ChessRoom } from "./room";
 import { RulesButton } from "./rules";
@@ -23,14 +23,15 @@ const renderPiece = (type: string) => <PieceSvg color="w" type={type as PieceTyp
 
 /**
  * Chess on one page, like Equation Guess:
- *   /games/chess          pick a variant (or join by code)
+ *   /games/chess          legacy link to the Classic lobby
  *   /games/chess/classic  choose a clock and create a room
  *   /games/chess/CODE     the room
  * Moving between them uses history.pushState, which Next.js syncs with usePathname.
  */
 export function ChessApp() {
+  const router = useRouter();
   const segment = usePathname().slice(BASE.length + 1).split("/")[0];
-  const variant = variantBySlug(segment);
+  const variant = variantBySlug(segment || "classic");
   const code = segment && !variant ? segment.toUpperCase() : null;
   const game = useQuery(api.chess.get, code ? { code } : "skip");
   const create = useMutation(api.chess.create);
@@ -67,12 +68,13 @@ export function ChessApp() {
   const joinRoom = (to: string) =>
     void enter(`Joining room ${to}`, to, segment || null, () => join({ code: to }).then(() => to));
 
-  const crumb = variant?.name ?? (game ? variantByKey(game.variant).name : undefined);
+  const current = variant ?? (game ? variantByKey(game.variant) : null);
+  const home = () => code ? go(current?.slug ?? "classic") : router.push("/");
   const loader = (label: string) => <RoomLoader label={label} symbols={LOADER_PIECES} renderSymbol={renderPiece} />;
 
   return (
     <div className="flex flex-col gap-8">
-      <GameBar title="Chess" onHome={() => go(null)} crumb={crumb}>
+      <GameBar title={current?.key === "classic" ? "Classic Chess" : current?.name ?? "Chess"} onHome={home}>
         {code && game && !pending ? <SettingsButton game={game} /> : null}
         <RulesButton />
       </GameBar>
@@ -87,12 +89,10 @@ export function ChessApp() {
           onJoin={joinRoom}
           error={error}
         />
-      ) : code === null ? (
-        <ChessHome onPick={(v) => go(v.slug)} onJoin={joinRoom} error={error} />
       ) : game === undefined ? (
         loader(`Opening room ${code}`)
       ) : (
-        <ChessRoom game={game} onLeave={() => go(null)} onCreateRoom={createRoom} />
+        <ChessRoom game={game} onLeave={home} onCreateRoom={createRoom} />
       )}
     </div>
   );

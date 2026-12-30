@@ -3,6 +3,7 @@ import { convexTest } from "convex-test";
 import type { Auth } from "convex/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
+import { hotelFloors } from "../convex/lib/hotelMurder";
 import schema from "../convex/schema";
 
 vi.mock("@convex-dev/auth/server", () => ({
@@ -86,7 +87,7 @@ test("the host, spectators and other phones cannot read cards or act for another
   }
   const cards = await Promise.all(phones.map((p) => p.view()));
   expect(cards.map((c) => c.me!.role).sort()).toEqual(["Detective", "Doctor", "Guest", "Murderer"]);
-  expect(cards.map((c) => c.me!.room).sort()).toEqual([101, 102, 103, 104]);
+  expect(cards.map((c) => c.me!.room).sort((a, b) => a - b)).toEqual(publicView.rooms);
   const killer = cards.find((c) => c.me!.role === "Murderer")!;
   const player = phones[killer.seat];
   await expect(player.act(1, killer.me!.room)).rejects.toThrow("available");
@@ -96,6 +97,23 @@ test("the host, spectators and other phones cannot read cards or act for another
   await expect(player.act(1, target)).rejects.toThrow("locked");
   expect(await screen()).toEqual({ ...publicView, submitted: 1 });
   expect((await outsider.query(game.get, { code }))?.me).toBeNull();
+});
+
+test.each([4, 5, 6, 7, 9, 12])("a %i-player hotel has one occupied room on each three-room floor", async (count) => {
+  const { start, screen, phones } = await lobby(count);
+  await start();
+  const { rooms, checkedOut } = await screen();
+  expect(rooms).toHaveLength(count);
+  expect(checkedOut).toEqual([]);
+  const floors = hotelFloors(count);
+  expect(floors).toHaveLength(count);
+  floors.forEach((floor, index) => {
+    const base = 100 * (count - index);
+    expect(floor).toEqual([base + 1, base + 2, base + 3]);
+    expect(floor.filter((n) => rooms.includes(n))).toHaveLength(1);
+  });
+  const vacant = floors[0].find((n) => !rooms.includes(n))!;
+  await expect(phones[0].act(1, vacant)).rejects.toThrow("available");
 });
 
 test("a save, private clues, conviction, history and a replay with fresh secrets", async () => {
@@ -150,6 +168,7 @@ test("timeouts skip missing actions, eliminated players cannot vote, the killer 
   await phones[killer.seat].act(1, others[0].me!.room);
   await advance(10);
   expect((await screen()).roster[others[0].seat].out).toBe(true);
+  expect((await screen()).checkedOut).toEqual([others[0].me!.room]);
   await expect(phones[others[0].seat].act(2, killer.seat)).rejects.toThrow("active");
   await phones[killer.seat].act(2, others[1].seat);
   await advance(15);
@@ -161,11 +180,12 @@ test("ties spare everyone, guards cannot repeat and the last day ends automatica
   await start();
   const cards = await Promise.all(phones.map((p) => p.view()));
   const doctor = cards.find((c) => c.me!.role === "Doctor")!;
-  await phones[doctor.seat].act(1, 101);
+  const guarded = doctor.me!.room;
+  await phones[doctor.seat].act(1, guarded);
   await advance(45);
   for (const [i, phone] of phones.entries()) await phone.act(2, (i + 1) % 4);
   expect((await screen()).news[0]).toContain("tied");
-  await expect(phones[doctor.seat].act(3, 101)).rejects.toThrow("available");
+  await expect(phones[doctor.seat].act(3, guarded)).rejects.toThrow("available");
   await advance(45);
   await advance(120);
   expect((await screen()).ending).toBe("escaped");

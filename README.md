@@ -11,25 +11,23 @@ This is a personal project, tested on the deployed website with friends and fami
   take turns guessing each other's. Every guess comes back lit green, yellow or
   red, and the first to crack the other's equation wins. Heavily inspired by
   the final game of *The Devil's Plan* season 3.
-- **Chess.** Real-time chess against a friend on a clock you choose (10, 5, 3
-  or custom minutes, with +10, +5, no or custom increment). Play Classic or
-  Fischer Random, where the back row is shuffled into one of 960 starts.
+- **Classic Chess.** Play a friend in real time. Choose a clock and increment.
+- **Fischer Random.** Start a Chess960 match directly from the home page.
+  Both players get the same shuffled back row and the same clock options.
 - **Word Guess.** A solo five-letter word puzzle: six tries, green, yellow and
   gray clues, a new daily word at your midnight, unlimited practice words,
   hard mode, streaks and a shareable result grid.
-- **Reality.** A shelf of games you play by moving. Open one on a computer,
-  scan the code with your phone, and the phone becomes the controller. The
-  first is Dino Run: lift the phone, or jump for real, to clear the cacti.
-  Up to three people can race on one screen, each with their own color.
-  In Bowling, aim with one slider, hold the ball on your phone, then swing
+- **Dino Run.** Scan the screen code with your phone. Lift the phone or
+  jump to clear the cacti. Up to three people can race on one screen.
+- **Bowling.** Pair a phone with the big screen. Aim with one slider, hold the ball on your phone, then swing
   and release your thumb.
   Watch the ball travel down a longer lane in first person and hook near the pins.
   Up to five people bowl side by side.
 - **Hotel Murder.** Host on a shared screen and check in 4–12 players by QR
   or code. Each phone gets a private room and role. Choose an action at night,
   then discuss clues and vote by day. The host can set each time limit before
-  starting. Tap a furnished room on your phone. The shared hotel board shows
-  which rooms are still occupied and reveals identities at the end.
+  starting. Each player adds one floor with three rooms. Tap a lit bedroom
+  on your phone. The shared board reveals identities at the end.
 - **Werewolf.** 4–12 players. Hunt with the pack or protect the village.
   Your phone handles night actions and daytime votes without a narrator.
 - **Velvet Coup.** 3–12 players. Claim a royal house, challenge a bluff and

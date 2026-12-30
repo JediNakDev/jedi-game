@@ -203,8 +203,8 @@ function Rules({ game }: Props) {
         ) : (
           <>
             <p>
-              Keep your role and room secret. Every night, everyone still in the game chooses a room on their
-              phone. There’s one of each special role. Everyone else is a guest.
+              Keep your role and room secret. Each floor has three rooms and one guest. Every night, choose
+              a lit room on your phone. There’s one of each special role. Everyone else is a guest.
             </p>
             {Object.entries(roles).map(([name, role]) => (
               <p key={name}>
