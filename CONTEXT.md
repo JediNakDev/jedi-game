@@ -82,6 +82,10 @@ The games so far:
   key press, and pauses it while the tab is hidden. It's on by default; the
   note toggle in the header turns it off (`localStorage` key `music`),
   separately from sound effects.
+  A game can swap the theme while it's open with `playTheme`, which returns a
+  function that restores the calm loop. Hotel Murder plays the horror theme:
+  a 56 BPM D drone against its tritone, a slow heartbeat, a sparse music box
+  and a clashing semitone swell every fourth bar.
 
 ### Responsive
 
@@ -345,13 +349,14 @@ browser.
   then fill remaining seats with Tourists. The host can change floors, markers,
   specialist roles and timers before starting. Roles and keys shuffle separately.
   Initial markers and keys come from the same deck without replacement.
-- Day discussion has no phone action and always runs its full timer (120 seconds by default).
-  At dusk, each survivor votes for an unmarked room. A plurality opens it.
+- Each day, survivors discuss and vote at the same time. Votes open the moment
+  the day starts, and the day ends once every survivor has voted or after
+  120 seconds. Each survivor votes for an unmarked room. A plurality opens it.
   Ties and missing votes can leave all rooms closed. An empty room gets a
   marker. A player voted out loses their key and keeps their role secret.
   Hitting the murderer wins for the innocents. Hitting the Drunk wins for
   the Drunk alone. Otherwise the murderer's side wins at parity with all
-  other survivors, or after the fourth dusk.
+  other survivors, or after the fourth day’s vote.
 - Every night, all survivors act at the same time on their own phones.
   The night ends when everyone locks in or its timer runs out.
   The Drunk can stay or draw a random vacant key. The Locksmith locks one
@@ -370,7 +375,7 @@ browser.
   number with a label and icon for empty, murder or voted out.
 - The host sees only public events, the floor plan, markers and how many
   survivors have locked in, with no occupancy. The finish reveals roles and rooms. Each
-  player gets an individual history result. Discussion, dusk (30 seconds)
+  player gets an individual history result. The day (120 seconds)
   and night (45 seconds) are adjustable from 10 to 600 seconds.
   Expired turns skip missing actions. Turn numbers keep increasing on replay.
   The previous rules had no markers, so unfinished legacy games go back to

@@ -196,6 +196,7 @@ export default defineSchema({
     marks: v.optional(v.array(vMark)),
     // Legacy: the role called during a sequential night. Nights now run in parallel.
     call: v.optional(v.string()),
+    // Legacy: the separate vote phase's timer. Voting now opens with the day.
     duskSeconds: v.optional(v.number()),
     nightSeconds: v.number(),
     daySeconds: v.number(),

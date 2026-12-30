@@ -15,7 +15,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useAction } from "./use-action";
-import { holdMusic } from "@/lib/music";
+import { holdMusic, playTheme } from "@/lib/music";
 import { play } from "@/lib/sound";
 import { useWakeLock } from "@/lib/wake-lock";
 import { Hotel } from "./hotel";
@@ -55,6 +55,9 @@ export function PartyApp({ game }: Props) {
     .slice(base.length + 1)
     .split("/");
   const code = segment.toUpperCase();
+  useEffect(() => {
+    if (game === "hotel-murder") return playTheme("horror");
+  }, [game]);
   return (
     <div className="flex flex-col gap-5 sm:gap-8">
       <GameBar title={games[game].title} onHome={() => go(game)}>
@@ -209,12 +212,9 @@ function Rules({ game }: Props) {
               each other’s names and rooms on their phones. All other room assignments are hidden.
             </p>
             <p>
-              <strong>Day.</strong> Discuss clues and propose a room. The vote begins when the discussion
-              timer runs out.
-            </p>
-            <p>
-              <strong>Dusk.</strong> Vote for an unmarked room. The most votes open it. Ties spare everyone.
-              An empty room is marked. An occupant is eliminated without revealing their role.
+              <strong>Day.</strong> Discuss the clues and vote for an unmarked room on your phone whenever
+              you’re ready. The day ends when everyone has voted or time runs out.
+              The most votes open the room. Ties spare everyone. An empty room is marked. An occupant is eliminated without revealing their role.
             </p>
             <p>
               <strong>Night.</strong> Everyone acts at the same time on their own phone. Tourists tap Sleep.
@@ -227,7 +227,7 @@ function Rules({ game }: Props) {
             </p>
             <p>
               The innocents win by voting out the murderer. The Drunk wins alone if voted out. The murderer’s
-              team wins if they equal the other survivors or escape after the fourth dusk.
+              team wins if they equal the other survivors or escape after the fourth day’s vote.
             </p>
             {Object.entries(roles).map(([name, role]) => (
               <p key={name}>

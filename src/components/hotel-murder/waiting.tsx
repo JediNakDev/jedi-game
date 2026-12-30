@@ -48,9 +48,7 @@ export function Waiting({
   const count = Math.max(roster.length, MIN_PLAYERS);
   const problem = hotel && setupError(room.setup, count);
   const tourists = count - room.setup.specials.length - 1;
-  const limits = hotel
-    ? `Day ${room.daySeconds}s · Dusk ${room.duskSeconds}s · Night ${room.nightSeconds}s`
-    : `${info.first} ${room.nightSeconds}s · ${info.second} ${room.daySeconds}s`;
+  const limits = `${info.first} ${room.nightSeconds}s · ${info.second} ${room.daySeconds}s`;
   if (token && seat < 0)
     return (
       <form
@@ -232,20 +230,16 @@ function Settings({ room }: { room: Room }) {
                 code: room.code,
                 nightSeconds: Number(data.get("night")),
                 daySeconds: Number(data.get("day")),
-                ...(hotel ? { duskSeconds: Number(data.get("dusk")), setup: custom ? draft : null } : {}),
+                ...(hotel ? { setup: custom ? draft : null } : {}),
               });
               setOpen(false);
             });
           }}
         >
-          <div className={hotel ? "grid grid-cols-3 gap-2" : "grid gap-3"}>
-            {(hotel ? (["day", "dusk", "night"] as const) : (["day", "night"] as const)).map((phase) => (
+          <div className="grid gap-3">
+            {(["day", "night"] as const).map((phase) => (
               <label key={phase} className="grid gap-1 text-sm font-semibold">
-                {phase === "dusk"
-                  ? "Dusk"
-                  : phase === "night"
-                    ? games[room.game].first
-                    : games[room.game].second}
+                {phase === "night" ? games[room.game].first : games[room.game].second}
                 <Input
                   name={phase}
                   type="number"
@@ -253,13 +247,7 @@ function Settings({ room }: { room: Room }) {
                   min={MIN_SECONDS}
                   max={MAX_SECONDS}
                   required
-                  defaultValue={
-                    phase === "night"
-                      ? room.nightSeconds
-                      : phase === "dusk"
-                        ? room.duskSeconds
-                        : room.daySeconds
-                  }
+                  defaultValue={phase === "night" ? room.nightSeconds : room.daySeconds}
                 />
               </label>
             ))}

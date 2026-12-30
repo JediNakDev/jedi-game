@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "convex/react";
-import { Check, Eye, EyeOff, KeyRound, Moon, Sun, Sunset } from "lucide-react";
+import { Check, Eye, EyeOff, KeyRound, Moon, Sun } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { DAYS, roles } from "../../../convex/lib/hotelMurder";
 import { Button } from "@/components/ui/button";
@@ -35,19 +35,13 @@ export function Game({ room, token }: { room: Room; token?: string }) {
   }, [phase, token, night]);
 
   if (phase === "finished") return <Results room={room} screen={!token} />;
-  const dusk = phase === "dusk";
-  const Icon = dusk ? Sunset : night ? Moon : Sun;
-  const title = `${night ? "Night" : dusk ? "Dusk" : "Day"} ${day} of ${DAYS}`;
+  const Icon = night ? Moon : Sun;
+  const title = `${night ? "Night" : "Day"} ${day} of ${DAYS}`;
   const clock = deadline && <Clock key={room.turn} deadline={deadline} />;
-  const progress =
-    phase === "day"
-      ? "The room vote opens when the timer runs out."
-      : `${submitted} of ${roster.filter((p) => !p.out).length} ${night ? "locked in" : "votes locked in"}`;
+  const progress = `${submitted} of ${roster.filter((p) => !p.out).length} ${night ? "locked in" : "votes locked in"}`;
   const instruction = night
     ? "Everyone acts at once. Stay quiet and choose on your phone."
-    : dusk
-      ? "Vote for the murderer’s room on your phone."
-      : "Compare clues and propose a room before dusk.";
+    : "Compare clues and vote for the murderer’s room on your phone.";
   if (me && token)
     return (
       <div className="mx-auto grid w-full max-w-md gap-4">
@@ -133,7 +127,7 @@ function Actions({ room, me, token }: Phone) {
   const [choice, setChoice] = useState<number>();
   const { code, turn, roster } = room;
   const { action, role } = me;
-  const vote = room.phase === "dusk";
+  const vote = room.phase !== "night";
   const hint = role in roles ? roles[role as keyof typeof roles] : "";
   const label = (target: number) => {
     switch (action?.kind) {
@@ -170,15 +164,7 @@ function Actions({ room, me, token }: Phone) {
           ))}
         </ul>
       )}
-      {room.phase === "day" ? (
-        <>
-          <p>{hint}</p>
-          <p className="text-muted-foreground">
-            Discuss the clues. The room vote begins when the timer runs out.
-          </p>
-          <HotelBoard room={room} />
-        </>
-      ) : !action ? (
+      {!action ? (
         <p role="status">Sleep until morning.</p>
       ) : action.kind === "ready" ? (
         <>

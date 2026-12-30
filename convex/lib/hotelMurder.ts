@@ -9,14 +9,14 @@ export const DAYS = 4;
 export const roles = {
   Murderer: "Attack an unmarked room. Survive four votes or reach parity with the other survivors.",
   Assistant: "Find a player’s floor and share it with the murderer. You win together.",
-  Drunk: "Move to a random free room or stay. You win alone if the dusk vote hits your room.",
+  Drunk: "Move to a random free room or stay. You win alone if the day vote hits your room.",
   Locksmith: "Lock one room against tonight’s attack. You can’t lock the same room two nights in a row.",
   Maid: "Count the survivors on one floor, including yourself.",
   "Window Cleaner": "Count the survivors in one vertical column, including yourself.",
   Detective: "Pick another survivor to learn which floor they’re on.",
   Witness:
     "Watch one floor. If the attack is there, learn whether the murderer lives above, below or on that floor.",
-  Tourist: "You sleep through the night. Compare stories during the day and vote at dusk.",
+  Tourist: "You sleep through the night. Compare stories and vote during the day.",
 };
 
 export const specials = [
@@ -130,10 +130,9 @@ export function actionFor(
 ): Action | null {
   const me = players[seat];
   if (!me || me.out) return null;
-  // Discussion has no phone action. It always runs its full timer.
-  if (phase === "day") return null;
   const rooms = openRooms(floors, marks);
-  if (phase === "dusk") return { kind: "room", options: rooms };
+  // Votes open as soon as the day starts. "dusk" is a legacy separate vote phase.
+  if (phase === "day" || phase === "dusk") return { kind: "room", options: rooms };
   if (phase !== "night") return null;
   switch (me.role) {
     case "Murderer":

@@ -73,7 +73,7 @@ test("host controls check-in and clocks before play", async () => {
 });
 
 test("the host, spectators and other phones never see occupancy or another player's card", async () => {
-  const { account, phones, screen, start, advance } = await lobby(9);
+  const { account, phones, screen, start } = await lobby(9);
   await start();
   const pub = await screen();
   expect(pub).toMatchObject({ phase: "day", me: null, day: 1 });
@@ -92,18 +92,16 @@ test("the host, spectators and other phones never see occupancy or another playe
     if (accomplice(p.role)) expect(p.clues[0]).toContain("Room " + partner.room);
     else expect(p.clues).toEqual([]);
   }
-  // Discussion has no phone action, so nobody can end it early.
-  expect(cards.every((p) => p.action === null)).toBe(true);
+  // Votes open the moment the day starts.
   await expect(phones[0].act(1, 0)).rejects.toThrow("available");
-  await advance(120);
-  const room = (await phones[0].view()).me!.action!.options[0];
-  await phones[0].act(2, room);
-  await expect(phones[0].act(2, room)).rejects.toThrow("locked");
-  expect(await screen()).toMatchObject({ phase: "dusk", submitted: 1 });
+  const room = cards[0].action!.options[0];
+  await phones[0].act(1, room);
+  await expect(phones[0].act(1, room)).rejects.toThrow("locked");
+  expect(await screen()).toEqual({ ...pub, submitted: 1 });
 });
 
 test.each([4, 5, 6, 7, 9, 12])("%i players draw unique keys separate from initial markers", async (count) => {
-  const { phones, screen, start, advance } = await lobby(count);
+  const { phones, screen, start } = await lobby(count);
   await start();
   const { marks, setup } = await screen();
   expect(setup.floors).toBe(count);
@@ -114,8 +112,7 @@ test.each([4, 5, 6, 7, 9, 12])("%i players draw unique keys separate from initia
   const drawn = [...keys, ...marks.map((m) => m.room)];
   expect(new Set(drawn).size).toEqual(drawn.length);
   expect(drawn.every((n) => floors.flat().includes(n))).toBe(true);
-  await advance(120);
-  await expect(phones[0].act(2, marks[0].room)).rejects.toThrow("available");
+  await expect(phones[0].act(1, marks[0].room)).rejects.toThrow("available");
   const options = (await phones[0].view()).me!.action!.options;
   expect(options).toHaveLength(count * 3 - marks.length);
   expect(options).toEqual((await phones[1].view()).me!.action!.options);
@@ -123,7 +120,7 @@ test.each([4, 5, 6, 7, 9, 12])("%i players draw unique keys separate from initia
 
 test("manual setup is host-only, validated, and deals the specified roles", async () => {
   const { phones, screen, host, code, start } = await lobby(6);
-  const settings = { code, daySeconds: 40, nightSeconds: 10, duskSeconds: 20 };
+  const settings = { code, daySeconds: 40, nightSeconds: 10 };
   const setup: Setup = { floors: 5, murders: 3, specials: ["Assistant", "Witness", "Window Cleaner"] };
   await expect(phones[1].client.mutation(game.settings, { ...settings, setup })).rejects.toThrow("host");
   for (const bad of [
@@ -140,7 +137,7 @@ test("manual setup is host-only, validated, and deals the specified roles", asyn
       }),
     ).rejects.toThrow();
   }
-  await expect(host.mutation(game.settings, { ...settings, duskSeconds: 9 })).rejects.toThrow("seconds");
+  await expect(host.mutation(game.settings, { ...settings, nightSeconds: 9 })).rejects.toThrow("seconds");
   await host.mutation(game.settings, { ...settings, setup });
   await start();
   expect(await screen()).toMatchObject({ ...settings, setup, customSetup: true });
@@ -152,12 +149,11 @@ test("manual setup is host-only, validated, and deals the specified roles", asyn
 test.each(["Murderer", "Drunk"] as const)(
   "voting out the %s ends the match immediately, writes results, then clears secrets",
   async (role) => {
-    const { host, code, phones, screen, start, t, advance } = await lobby(9);
+    const { host, code, phones, screen, start, t } = await lobby(9);
     await start();
     const cards = await Promise.all(phones.map(async (p) => (await p.view()).me!));
-    await advance(120);
     const target = cards.find((p) => p.role === role)!.room;
-    for (const phone of phones) await phone.act(2, target);
+    for (const phone of phones) await phone.act(1, target);
     const final = await screen();
     expect(final.phase).toBe("finished");
     expect(final.ending).toBe(role === "Drunk" ? "drunk" : "caught");
@@ -182,12 +178,12 @@ test.each(["Murderer", "Drunk"] as const)(
     await expect(phones[0].act(1, 0)).rejects.toThrow("ended");
     const id = await t.run(async (ctx) => (await ctx.db.query("hotels").unique())!._id);
     await t.mutation(internal.hotelMurder.timeout, { id, turn: 1 });
-    expect(await screen()).toMatchObject({ day: 1, phase: "day", turn: 3, news: [] });
+    expect(await screen()).toMatchObject({ day: 1, phase: "day", turn: 2, news: [] });
   },
 );
 
 test("every survivor acts at once, and dawn resolves the Drunk's move before every check and the attack", async () => {
-  const { phones, screen, start, advance } = await lobby(9);
+  const { phones, screen, start } = await lobby(9);
   await start();
   const cards = await Promise.all(phones.map(async (p) => (await p.view()).me!));
   const index = (role: string) => cards.findIndex((p) => p.role === role);
@@ -195,27 +191,26 @@ test("every survivor acts at once, and dawn resolves the Drunk's move before eve
   const read = async (role: string) => (await phone(role).view()).me!;
   const attack = cards[index("Tourist")].room;
   const floor = Math.floor(attack / 100);
-  await advance(120);
   const empty = (await read("Drunk")).action!.options.find((n) => !cards.some((c) => c.room === n))!;
-  for (const p of phones) await p.act(2, empty);
+  for (const p of phones) await p.act(1, empty);
   expect((await screen()).marks).toContainEqual({ room: empty, kind: "empty" });
   // Every phone gets a prompt at the same time, so an idle phone never gives a role away.
   for (const p of phones) expect((await p.view()).me!.action).not.toBeNull();
   expect((await read("Tourist")).action).toEqual({ kind: "ready", options: [0] });
-  await expect(phone("Murderer").act(3, cards[index("Assistant")].room)).rejects.toThrow("available");
+  await expect(phone("Murderer").act(2, cards[index("Assistant")].room)).rejects.toThrow("available");
   // Lock in against the old call order. The result must not depend on who taps first.
-  await phone("Witness").act(3, floor);
-  await phone("Detective").act(3, index("Drunk"));
-  await phone("Window Cleaner").act(3, attack % 100);
-  await phone("Maid").act(3, floor);
+  await phone("Witness").act(2, floor);
+  await phone("Detective").act(2, index("Drunk"));
+  await phone("Window Cleaner").act(2, attack % 100);
+  await phone("Maid").act(2, floor);
   expect((await read("Maid")).clues).toEqual([]);
-  await phone("Assistant").act(3, index("Tourist"));
+  await phone("Assistant").act(2, index("Tourist"));
   expect((await read("Murderer")).clues[0]).toContain("floor " + floor);
-  await phone("Murderer").act(3, attack);
-  await phone("Locksmith").act(3, attack);
-  await phone("Tourist").act(3, 0);
+  await phone("Murderer").act(2, attack);
+  await phone("Locksmith").act(2, attack);
+  await phone("Tourist").act(2, 0);
   expect(await screen()).toMatchObject({ phase: "night", submitted: 8 });
-  await phone("Drunk").act(3, 1);
+  await phone("Drunk").act(2, 1);
   const moved = await read("Drunk");
   expect([...cards.map((p) => p.room), empty]).not.toContain(moved.room);
   cards[index("Drunk")] = moved;
@@ -236,14 +231,13 @@ test("every survivor acts at once, and dawn resolves the Drunk's move before eve
     news: [expect.stringContaining("locked"), expect.any(String)],
   });
   expect((await screen()).marks.some((m) => m.room === attack)).toBe(false);
-  await advance(120);
-  for (const [i, p] of phones.entries()) await p.act(5, cards[i].room);
+  for (const [i, p] of phones.entries()) await p.act(3, cards[i].room);
   expect((await screen()).news[0]).toContain("Tied");
-  await expect(phone("Locksmith").act(6, attack)).rejects.toThrow("available");
+  await expect(phone("Locksmith").act(4, attack)).rejects.toThrow("available");
 });
 
-test("a dusk elimination hides the role, a murder reaches parity and the dead cannot act", async () => {
-  const { phones, screen, start, host, code, advance } = await lobby(6);
+test("a vote elimination hides the role, a murder reaches parity and the dead cannot act", async () => {
+  const { phones, screen, start, host, code } = await lobby(6);
   await host.mutation(game.settings, {
     code,
     nightSeconds: 10,
@@ -253,37 +247,34 @@ test("a dusk elimination hides the role, a murder reaches parity and the dead ca
   await start();
   const cards = await Promise.all(phones.map(async (p) => (await p.view()).me!));
   const targets = cards.flatMap((p, i) => (p.role === "Tourist" ? [i] : []));
-  await advance(10);
-  for (const p of phones) await p.act(2, cards[targets[0]].room);
+  for (const p of phones) await p.act(1, cards[targets[0]].room);
   expect((await screen()).roster[targets[0]]).toMatchObject({ out: true, reveal: null });
-  await expect(phones[targets[0]].act(3, 1)).rejects.toThrow("active");
-  await phones[cards.findIndex((p) => p.role === "Murderer")].act(3, cards[targets[1]].room);
-  await phones[cards.findIndex((p) => p.role === "Assistant")].act(3, targets[1]);
-  for (const i of targets.slice(1)) await phones[i].act(3, 0);
+  await expect(phones[targets[0]].act(2, 1)).rejects.toThrow("active");
+  await phones[cards.findIndex((p) => p.role === "Murderer")].act(2, cards[targets[1]].room);
+  await phones[cards.findIndex((p) => p.role === "Assistant")].act(2, targets[1]);
+  for (const i of targets.slice(1)) await phones[i].act(2, 0);
   expect(await screen()).toMatchObject({ ending: "alone", phase: "finished" });
   expect((await screen()).marks).toContainEqual({ kind: "murder", room: cards[targets[1]].room });
 });
 
-test("timeouts skip missed roles, a vacant attack marks empty, and the fourth dusk ends the game", async () => {
+test("timeouts skip missed roles, a vacant attack marks empty, and the fourth vote ends the game", async () => {
   const { phones, screen, start, host, code, advance } = await lobby();
   await host.mutation(game.settings, {
     code,
     nightSeconds: 10,
     daySeconds: 10,
-    duskSeconds: 10,
     setup: { floors: 4, murders: 0, specials: [] },
   });
   await start();
   const cards = await Promise.all(phones.map(async (p) => (await p.view()).me!));
   await advance(10);
-  await advance(10);
   const empty = hotelFloors(4)
     .flat()
     .find((n) => !cards.some((c) => c.room === n))!;
-  await phones[cards.findIndex((p) => p.role === "Murderer")].act(3, empty);
+  await phones[cards.findIndex((p) => p.role === "Murderer")].act(2, empty);
   await advance(10);
   expect((await screen()).marks).toEqual([{ kind: "empty", room: empty }]);
-  for (let i = 0; i < 8; i++) await advance(10);
+  for (let i = 0; i < 5; i++) await advance(10);
   expect(await screen()).toMatchObject({ ending: "escaped", phase: "finished", day: 4 });
 });
 

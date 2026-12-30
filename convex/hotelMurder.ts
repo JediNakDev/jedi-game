@@ -6,7 +6,6 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { recordResult } from "./history";
 import {
   actionFor,
-  clearChoices,
   dawn,
   deal,
   defaultSetup,
@@ -137,7 +136,6 @@ export const get = query({
       setup,
       customSetup: !!hotel.setup,
       marks,
-      duskSeconds: hotel.duskSeconds ?? 30,
       // Every survivor locks something in each phase, so the count never singles out a role.
       submitted: (hotel.party?.players ?? players).filter((p) => p.choice !== undefined).length,
       me: me
@@ -191,13 +189,12 @@ export const settings = mutation({
     code: v.string(),
     nightSeconds: v.number(),
     daySeconds: v.number(),
-    duskSeconds: v.optional(v.number()),
     setup: v.optional(v.union(vSetup, v.null())),
   },
-  handler: async (ctx, { code, nightSeconds, daySeconds, duskSeconds, setup }) => {
+  handler: async (ctx, { code, nightSeconds, daySeconds, setup }) => {
     const { hotel } = await access(ctx, code, true);
     waiting(hotel);
-    for (const n of [nightSeconds, daySeconds, duskSeconds ?? 30]) {
+    for (const n of [nightSeconds, daySeconds]) {
       if (!Number.isInteger(n) || n < MIN_SECONDS || n > MAX_SECONDS)
         throw new ConvexError(`Choose ${MIN_SECONDS} to ${MAX_SECONDS} whole seconds.`);
     }
@@ -209,7 +206,6 @@ export const settings = mutation({
     await ctx.db.patch(hotel._id, {
       nightSeconds,
       daySeconds,
-      duskSeconds: duskSeconds ?? hotel.duskSeconds,
       setup: setup === undefined ? hotel.setup : (setup ?? undefined),
     });
   },
@@ -219,13 +215,11 @@ export const settings = mutation({
 async function begin(
   ctx: MutationCtx,
   hotel: Hotel,
-  phase: "night" | "day" | "dusk",
+  phase: "night" | "day",
   day: number,
 ) {
   const turn = hotel.turn + 1;
-  const seconds =
-    phase === "night" ? hotel.nightSeconds : phase === "dusk" ? (hotel.duskSeconds ?? 30) : hotel.daySeconds;
-  const deadline = Date.now() + 1000 * seconds;
+  const deadline = Date.now() + 1000 * (phase === "night" ? hotel.nightSeconds : hotel.daySeconds);
   await ctx.db.patch(hotel._id, {
     phase,
     turn,
@@ -288,13 +282,9 @@ async function advance(ctx: MutationCtx, hotel: Hotel) {
     return;
   }
   if (!hotel.marks) return;
-  if (hotel.phase === "day") {
-    clearChoices(players);
-    return await begin(ctx, hotel, "dusk", day);
-  }
   const floors = (hotel.setup ?? defaultSetup(players.length)).floors;
   const { news, ending } = night ? dawn(players, floors, hotel.marks, day) : vote(players, hotel.marks, day);
-  hotel.news.unshift(`${night ? "Morning" : "Dusk"} ${night ? day + 1 : day} · ${news}`);
+  hotel.news.unshift(`${night ? "Morning" : "Vote"} ${night ? day + 1 : day} · ${news}`);
   if (!ending) {
     if (night) return await begin(ctx, hotel, "day", day + 1);
     return await begin(ctx, hotel, "night", day);
