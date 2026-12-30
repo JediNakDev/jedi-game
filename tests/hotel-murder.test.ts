@@ -118,6 +118,24 @@ test.each([4, 5, 6, 7, 9, 12])("%i players draw unique keys separate from initia
   expect(options).toEqual((await phones[1].view()).me!.action!.options);
 });
 
+test.each([4, 5, 7])("%i players leave one role unused, which only the murderer's team learns", async (count) => {
+  const { phones, screen, start } = await lobby(count);
+  await start();
+  const { setup } = await screen();
+  expect(setup.specials).toHaveLength(count);
+  const cards = await Promise.all(phones.map(async (p) => (await p.view()).me!));
+  const dealt = cards.map((c) => c.role);
+  expect(dealt.filter((r) => r === "Murderer")).toHaveLength(1);
+  expect(dealt).not.toContain("Tourist");
+  const unused = setup.specials.filter((r) => !dealt.includes(r));
+  expect(unused).toHaveLength(1);
+  for (const card of cards) {
+    const hint = card.clues.find((c) => c.startsWith("Unused role"));
+    if (accomplice(card.role)) expect(hint).toContain(unused[0]);
+    else expect(hint).toBeUndefined();
+  }
+});
+
 test("manual setup is host-only, validated, and deals the specified roles", async () => {
   const { phones, screen, host, code, start } = await lobby(6);
   const settings = { code, daySeconds: 40, nightSeconds: 10 };

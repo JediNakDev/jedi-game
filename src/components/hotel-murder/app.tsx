@@ -209,7 +209,9 @@ function Rules({ game }: Props) {
             </a>
             <p>
               Keep your role and key secret. The host screen runs the game. The murderer and assistant see
-              each other’s names and rooms on their phones. All other room assignments are hidden.
+              each other’s names and rooms on their phones. All other room assignments are hidden. When
+              there are more roles than seats, one is left out at random and only the murderer’s team learns
+              which, so they can claim it.
             </p>
             <p>
               <strong>Day.</strong> Discuss the clues and vote for an unmarked room on your phone whenever

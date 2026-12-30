@@ -57,10 +57,12 @@ export function won(role: StoredRole, ending: Ending) {
   return accomplice(role) === (ending !== "caught");
 }
 
-// Adjustable defaults for groups without a setup chart. Remaining seats are Tourists.
+// Adjustable defaults for groups without a setup chart. Up to seven players, deal one more
+// role than the seats left after the murderer, so one stays unused for the murderer to claim.
+// Remaining seats are Tourists.
 export function defaultSetup(count: number): Setup {
   const n = Math.max(MIN_PLAYERS, count);
-  return { floors: n, murders: Math.floor(n / 2), specials: specials.slice(0, n - 2) };
+  return { floors: n, murders: Math.floor(n / 2), specials: specials.slice(0, n) };
 }
 
 export function setupError(config: Setup, count: number) {
@@ -68,8 +70,8 @@ export function setupError(config: Setup, count: number) {
   if (!Number.isInteger(floors) || floors < 2 || floors > MAX_PLAYERS) return "Open between 2 and 12 floors.";
   if (!Number.isInteger(murders) || murders < 0 || murders + count > floors * 3)
     return "Leave at least one unmarked room per player.";
-  if (specials.length >= count || new Set(specials).size !== specials.length)
-    return "Choose unique roles and leave a seat for the murderer.";
+  if (specials.length > count || new Set(specials).size !== specials.length)
+    return "Choose unique roles, at most one per player.";
   if (specials.includes("Assistant") && count < 5) return "The assistant needs at least five players.";
 }
 
@@ -88,8 +90,12 @@ function shuffle<T>(items: T[]) {
   return items;
 }
 
+// With more roles than seats, the murderer always plays and the leftover roles stay out
+// of the game. Only the murderer's team learns which, so either can claim one safely.
 export function deal(names: string[], config: Setup) {
-  const deck: Role[] = ["Murderer", ...config.specials];
+  const pool = shuffle([...config.specials]);
+  const unused = pool.splice(names.length - 1);
+  const deck: Role[] = ["Murderer", ...pool];
   while (deck.length < names.length) deck.push("Tourist");
   shuffle(deck);
   const keys = shuffle(hotelFloors(config.floors).flat());
@@ -107,6 +113,7 @@ export function deal(names: string[], config: Setup) {
       if (ally !== p && accomplice(ally.role))
         p.clues.push(`${ally.role} · ${ally.name} · Room ${ally.room}`);
     }
+    for (const role of unused) p.clues.push(`Unused role · ${role} · Nobody has it. Claim it to bluff.`);
   }
   return { players, marks };
 }

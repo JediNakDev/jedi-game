@@ -48,6 +48,7 @@ export function Waiting({
   const count = Math.max(roster.length, MIN_PLAYERS);
   const problem = hotel && setupError(room.setup, count);
   const tourists = count - room.setup.specials.length - 1;
+  const unused = Math.max(0, -tourists);
   const limits = `${info.first} ${room.nightSeconds}s · ${info.second} ${room.daySeconds}s`;
   if (token && seat < 0)
     return (
@@ -146,6 +147,12 @@ export function Waiting({
                 " · ",
               )}
             </p>
+            {unused > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {unused === 1 ? "One role" : `${unused} roles`} stay unused at random. Only the murderer’s
+                team learns which, so they can claim it.
+              </p>
+            )}
             {problem && (
               <p role="alert" className="text-destructive">
                 {problem}
@@ -293,7 +300,8 @@ function Settings({ room }: { room: Room }) {
                   </div>
                   <fieldset className="grid grid-cols-2 gap-1">
                     <legend className="mb-2 text-sm font-semibold">
-                      1 Murderer · Tourist × {Math.max(0, count - 1 - draft.specials.length)} · Optional roles
+                      1 Murderer · Tourist × {Math.max(0, count - 1 - draft.specials.length)}
+                      {draft.specials.length >= count ? " · 1 role unused" : ""} · Optional roles
                     </legend>
                     {specials.map((role) => (
                       <label key={role} className="flex min-h-10 items-center gap-2 text-sm">

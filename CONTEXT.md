@@ -344,10 +344,13 @@ browser.
   The murderer and assistant privately learn each other’s names and rooms.
 - The supplied tutorial transcript omits the setup chart. Suggested defaults
   open one floor of three rooms per player and deal one initial murder marker
-  per two players, rounded down. Deal one Murderer, add specialists from
-  `convex/lib/hotelMurder.ts` in order while keeping at least one Tourist,
-  then fill remaining seats with Tourists. The host can change floors, markers,
-  specialist roles and timers before starting. Roles and keys shuffle separately.
+  per two players, rounded down. Pick one specialist per player from
+  `convex/lib/hotelMurder.ts` in order, up to all seven. Deal one Murderer,
+  draw the other seats from the specialists and fill any rest with Tourists.
+  With as many specialists as players, one stays unused at random, and only
+  the Murderer and Assistant learn which, so either can claim it as a bluff.
+  The host can change floors, markers, specialist roles (at most one per
+  player) and timers before starting. Roles and keys shuffle separately.
   Initial markers and keys come from the same deck without replacement.
 - Each day, survivors discuss and vote at the same time. Votes open the moment
   the day starts, and the day ends once every survivor has voted or after
