@@ -48,7 +48,8 @@ Convex project.
   and `room-loader.tsx`.
 - **Phone party games** share `convex/hotelMurder.ts` and the `hotels` table.
   Rules are in `convex/lib/hotelMurder.ts` and `convex/lib/werewolf.ts`.
-  Keep host screens public. Never expose unmarked room occupancy or the
+  Keep unopened rooms number-only on the host. Derive tile illustrations
+  from public markers. Never expose unmarked room occupancy or the
   current Hotel Murder night role. Only send legal targets to the acting phone.
   Require the signed-in seat and its phone token for private cards and actions.
   Check turn numbers on both actions and timeouts, including after replays.

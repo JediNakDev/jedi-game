@@ -25,7 +25,8 @@ This is a personal project, tested on the deployed website with friends and fami
   Up to five people bowl side by side.
 - **Hotel Murder.** Find the murderer's room in four days. Discuss clues,
   vote for a room at dusk and follow private night prompts on 4–12 phones.
-  The shared screen runs the game and tracks the three rooms on each floor.
+  The shared screen runs the game. Each floor has three numbered rooms.
+  Revealed tiles show an open door, a crime scene or a ballot.
   Customize the roles, open floors, initial murder markers and timers before
   starting. The suggested setup is adjustable because the tutorial transcript
   omits the printed setup chart. See the [Thai tutorial playlist](https://www.youtube.com/playlist?app=desktop&list=PLTSYjQBRAScA).

@@ -1,51 +1,35 @@
 import { Fragment } from "react";
-import { Check, KeyRound, Skull, DoorOpen, Vote } from "lucide-react";
+import { Check, KeyRound, DoorOpen, Vote } from "lucide-react";
 import { DAYS, hotelFloors } from "../../../convex/lib/hotelMurder";
 import type { Room } from "./app";
 
-const ink = "var(--hotel-night)";
-const brass = "var(--hotel-brass)";
-const paper = "var(--hotel-paper)";
-const rose = "var(--hotel-rose)";
-const teal = "var(--hotel-teal)";
-const plum = "var(--hotel-dusk)";
-
-// A cutaway bedroom. Its decor depends only on the room number, never the occupant.
-function Bedroom({ number, day }: { number: number; day: boolean }) {
-  const wall = [teal, rose, plum, "var(--hotel-copper)"][number % 4];
+// A chalk outline and a strip of evidence tape, sized to stay legible on a phone.
+function CrimeScene() {
   return (
-    <svg viewBox="0 0 180 108" aria-hidden className="block w-full">
-      <path fill={wall} d="M0 0h180v108H0z" />
-      {Array.from({ length: 18 }, (_, i) => (
-        <path key={i} fill={paper} opacity=".09" d={`M${i * 10} 0h4v92h-4z`} />
-      ))}
-      <path fill={ink} opacity=".38" d="M0 0h180v7H0zM0 0l9 7v81l-9 10zM180 0l-9 7v81l9 10z" />
-      <path fill={ink} d="M0 85h180v23H0z" />
-      <path fill={brass} opacity=".48" d="M0 88h180v20H0z" />
-      <path fill={wall} stroke={brass} strokeWidth="1.7" d="M34 92h112l14 12H20z" />
-      <g transform={number % 2 === 0 ? "translate(180 0) scale(-1 1)" : undefined}>
-        <path fill={day ? "var(--hotel-sky)" : ink} stroke={brass} strokeWidth="3" d="M17 21h42v48H17z" />
-        <circle fill={paper} cx="46" cy="34" r="6" />
-        <path stroke={paper} strokeWidth="2" d="M38 20v49M16 45h44" />
-        <path fill={ink} opacity=".4" d="M13 17h52L53 48l9 26H47l5-26zM13 17l9 31-7 26h15l-6-26 10-31z" />
-        <path fill={brass} d="M12 16h52v3H12zM14 72h49v3H14z" />
-        <path fill={ink} d="M93 91V60q0-6 7-6h57V42q0-6 6-6t6 6v52h-6V87H99v7h-6z" />
-        <path fill={paper} d="M97 62h67v19H97zM134 61q-1-10 4-10h19q4 1 4 10z" />
-        <path fill={brass} d="M92 64q0-4 5-4h43v20H92z" />
-        <path fill={wall} d="M126 60h5v20h-5z" />
-        <path fill={ink} d="M66 74h23v17H66zM76 52h3v23h-3z" />
-        <path fill={brass} d="M71 48h13l5 14H66zM75 78h5v2h-5z" />
-        <path fill={paper} opacity=".22" d="M67 62h21l10 10H57z" />
-        <path fill={ink} stroke={brass} strokeWidth="2" d="M126 14h29v21h-29z" />
-        <path fill={paper} d="m128 33 8-10 5 5 4-4 8 9z" />
-        <circle cx="145" cy="20" r="3" fill={brass} />
-        <path fill={ink} d="M33 81v-4q0-3 4-3h9q4 0 4 3v4h-3v-4H36v4z" />
-        <rect x="26" y="80" width="31" height="17" rx="3" fill={ink} />
-        <path stroke={brass} strokeWidth="2" d="M33 80v17m17-17v17" />
+    <svg aria-hidden viewBox="0 0 40 48" className="w-full">
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+        transform="rotate(76 20 20)"
+      >
+        <circle cx="20" cy="6" r="4" />
+        <path d="M15 11h10l7 6-2 9-4-1 1-6-3-2v7l6 11-4 2-7-10-3 11-5-1 4-15v-5l-5 3-8-5 2-4 6 3z" />
       </g>
+      <path fill="var(--hotel-brass)" d="M3 12 8 1l5 11z" />
+      <path stroke="var(--hotel-ebony)" strokeWidth="1.6" d="M8 5v5" />
+      <path stroke="var(--hotel-brass)" strokeWidth="5" d="m1 44 38-6" />
+      <path stroke="var(--hotel-ebony)" strokeWidth="3" strokeDasharray="3 3" d="m1 44 38-6" />
     </svg>
   );
 }
+
+const markers = {
+  murder: { label: "Murder", Icon: CrimeScene, color: "bg-(--hotel-crime)" },
+  empty: { label: "Empty", Icon: DoorOpen, color: "bg-(--hotel-teal)" },
+  vote: { label: "Voted out", Icon: Vote, color: "bg-(--hotel-dusk)" },
+};
 
 type BoardProps = {
   room: Room;
@@ -57,7 +41,7 @@ type BoardProps = {
 export function HotelBoard({ room, options, choice, choose }: BoardProps) {
   const count = room.setup.floors;
   const floors = hotelFloors(count);
-  const day = room.phase === "day";
+
   return (
     <div
       className="mx-auto w-full self-center rounded-lg border-4 border-double border-(--hotel-gilt) bg-(--hotel-felt) p-1.5 text-(--hotel-paper) shadow-lg"
@@ -81,44 +65,49 @@ export function HotelBoard({ room, options, choice, choose }: BoardProps) {
             </div>
             {floor.map((n) => {
               const mark = room.marks.find((m) => m.room === n);
-              const Stamp = mark?.kind === "vote" ? Vote : mark?.kind === "empty" ? DoorOpen : Skull;
-              const label = mark?.kind === "vote" ? "Voted out" : mark?.kind === "empty" ? "Empty" : "Murder";
+              const marker = mark && markers[mark.kind];
               const own = room.phase !== "finished" && room.me?.room === n;
               const selected = choice === n;
               const occupant = room.roster.find((p) => p.reveal?.room === n);
-              const className =
-                "relative min-h-12 min-w-0 overflow-hidden rounded-sm border border-(--hotel-gilt)/70 bg-(--hotel-ebony) text-center text-(--hotel-paper)";
+              const className = `relative min-w-0 overflow-hidden rounded-sm border text-center text-(--hotel-paper) ${marker?.color ?? "bg-(--hotel-ebony)"} ${selected ? "border-(--hotel-brass) ring-2 ring-inset ring-(--hotel-brass)" : "border-(--hotel-gilt)/60"}`;
               const content = (
                 <>
-                  <div className={mark ? "opacity-10 grayscale" : "opacity-70"}>
-                    <Bedroom number={n} day={day} />
-                  </div>
-                  <span className="absolute top-0 left-1/2 -translate-x-1/2 rounded-b-md border-x border-b border-(--hotel-gilt) bg-(--hotel-ebony) px-1.5 font-serif text-base leading-6 font-bold tabular-nums sm:text-xl">
-                    {n}
+                  <span className="relative flex min-h-12 w-full aspect-[5/3] items-center justify-center gap-1 px-1">
+                    {marker ? (
+                      <>
+                        <span
+                          aria-hidden
+                          className="flex w-[34%] max-w-10 shrink-0 justify-center [&>svg]:size-full"
+                        >
+                          <marker.Icon />
+                        </span>
+                        <span className="flex flex-col items-center">
+                          <span className="font-serif text-base leading-tight font-bold tabular-nums sm:text-lg">
+                            {n}
+                          </span>
+                          <span className="text-[.6875rem] leading-tight font-semibold sm:text-xs">
+                            {marker.label}
+                          </span>
+                        </span>
+                      </>
+                    ) : (
+                      <span className="font-serif text-2xl font-semibold tabular-nums sm:text-3xl">{n}</span>
+                    )}
+                    {own && (
+                      <KeyRound
+                        aria-label="Your room"
+                        className="absolute top-0.5 left-0.5 size-3 text-(--hotel-brass) sm:size-4"
+                      />
+                    )}
+                    {selected && (
+                      <Check
+                        aria-hidden
+                        className="absolute right-0.5 bottom-0.5 size-4 rounded-full bg-(--hotel-brass) text-(--hotel-ebony)"
+                      />
+                    )}
                   </span>
-                  {mark && (
-                    <span className="absolute inset-x-0 top-6 sm:top-7 flex items-center justify-center">
-                      <span
-                        className={`flex items-center gap-1 rounded px-1 text-xs font-bold ${mark.kind === "murder" ? "bg-(--hotel-felt)" : mark.kind === "vote" ? "bg-(--hotel-copper)" : "bg-(--hotel-teal)"}`}
-                      >
-                        <Stamp size={13} />
-                        {label}
-                      </span>
-                    </span>
-                  )}
-                  {own && (
-                    <span className="absolute bottom-0 left-0 flex items-center gap-1 rounded-tr-md bg-(--hotel-brass) px-1 text-xs font-bold text-(--hotel-night)">
-                      <KeyRound size={12} />
-                      You
-                    </span>
-                  )}
-                  {selected && (
-                    <span className="absolute inset-0 grid place-items-center border-4 border-(--hotel-brass) bg-(--hotel-night)/30">
-                      <Check className="size-7 rounded-full bg-(--hotel-brass) p-1 text-(--hotel-night)" />
-                    </span>
-                  )}
                   {occupant && (
-                    <span className="block py-1 text-xs font-semibold wrap-anywhere sm:text-sm">
+                    <span className="block border-t border-(--hotel-gilt)/50 bg-(--hotel-ebony) px-1 py-1 text-xs font-semibold wrap-anywhere sm:text-sm">
                       {occupant.name} · {occupant.reveal?.role}
                     </span>
                   )}
@@ -130,11 +119,11 @@ export function HotelBoard({ room, options, choice, choose }: BoardProps) {
                   type="button"
                   disabled={!options?.includes(n)}
                   aria-pressed={selected}
-                  aria-label={mark ? `${n}, ${label}` : own ? `${n}, your room` : String(n)}
+                  aria-label={marker ? `${n}, ${marker.label}` : own ? `${n}, your room` : String(n)}
                   onClick={() => choose(n)}
                   className={
                     className +
-                    " enabled:cursor-pointer enabled:hover:ring-2 enabled:hover:ring-inset focus-visible:outline-2 focus-visible:outline-(--hotel-brass) disabled:saturate-50"
+                    " enabled:cursor-pointer enabled:hover:ring-2 enabled:hover:ring-inset focus-visible:outline-2 focus-visible:outline-(--hotel-brass)"
                   }
                 >
                   {content}

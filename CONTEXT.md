@@ -359,6 +359,9 @@ browser.
   of the murderer's room if the attempt targeted that floor. Tourists sleep.
   At dawn a lock cancels the attack. Otherwise mark the room as empty or
   murdered, eliminate an occupant and check parity.
+- Unopened rooms display just a number. Only a player's phone adds a key
+  to their room and a check on their selection. Public markers pair the
+  number with a label and icon for empty, murder or voted out.
 - The host sees only public events, the floor plan and markers, with no
   occupancy or night progress. The finish reveals roles and rooms. Each
   player gets an individual history result. Discussion, dusk (30 seconds)
