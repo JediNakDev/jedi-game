@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useMutation } from "convex/react";
 import { KeyRound, Timer, X } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
-import { MAX_PLAYERS, MIN_PLAYERS, MAX_SECONDS, MIN_SECONDS } from "../../../convex/lib/hotelMurder";
+import { MAX_PLAYERS, MAX_SECONDS, MIN_SECONDS } from "../../../convex/lib/hotelMurder";
+import { games } from "../../../convex/lib/party";
 import { QrCode } from "@/components/reality/qr-code";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,8 +30,10 @@ export function Waiting({
   const start = useMutation(api.hotelMurder.start);
   const [name, setName] = useState("");
   const full = roster.length >= MAX_PLAYERS;
-  const need = MIN_PLAYERS - roster.length;
-  const limits = `Night ${room.nightSeconds}s · Discussion & vote ${room.daySeconds}s`;
+  const info = games[room.game];
+  const hotel = room.game === "hotel-murder";
+  const need = info.min - roster.length;
+  const limits = `${info.first} ${room.nightSeconds}s · ${info.second} ${room.daySeconds}s`;
   if (token && seat < 0)
     return (
       <form
@@ -46,7 +49,7 @@ export function Waiting({
         <KeyRound className="size-10 text-(--hotel-rose)" />
         <h2 className="text-3xl font-bold">Check in to {code}</h2>
         {full ? (
-          <p>The hotel is full.</p>
+          <p>This room is full.</p>
         ) : (
           <>
             <label htmlFor="name">What should the other players call you?</label>
@@ -74,14 +77,19 @@ export function Waiting({
           <h2 className="text-2xl font-bold">Scan to check in</h2>
           <QrCode url={url} className="w-full max-w-52 rounded-xl lg:max-w-64" />
           <strong className="text-5xl tracking-widest text-(--hotel-brass)">{code}</strong>
-          <p>Or enter this code in Hotel Murder on your phone.</p>
+          <p>Or enter this code in {info.title} on your phone.</p>
         </div>
       )}
       <div className="grid gap-4">
         <h2 className="text-3xl font-extrabold tracking-tight">
-          {token ? "You’re checked in" : `Guest list · ${roster.length}/${MAX_PLAYERS}`}
+          {token ? "You’re checked in" : `${hotel ? "Guest list" : "Players"} · ${roster.length}/${MAX_PLAYERS}`}
         </h2>
-        {token && <p>Keep this page open. Your role and room will appear here when the host starts.</p>}
+        {token && (
+          <p>
+            Keep this page open. Your {hotel ? "role and room" : "private card"} will appear here when the host
+            starts.
+          </p>
+        )}
         {roster.length === 0 && <p>Everyone plays on a phone. The host can scan in too.</p>}
         <ul className="grid gap-x-5 sm:grid-cols-2">
           {roster.map(({ name }, i) => (
@@ -117,7 +125,7 @@ export function Waiting({
               })
             }
           >
-            Leave hotel
+            Leave {hotel ? "hotel" : "room"}
           </Button>
         ) : (
           <>
@@ -174,7 +182,7 @@ function Settings({ room }: { room: Room }) {
         >
           {(["night", "day"] as const).map((phase) => (
             <label key={phase} className="grid gap-1 font-semibold">
-              {phase === "night" ? "Night actions" : "Discussion & vote"} (seconds)
+              {phase === "night" ? games[room.game].first : games[room.game].second} (seconds)
               <Input
                 name={phase}
                 type="number"

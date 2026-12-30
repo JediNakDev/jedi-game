@@ -125,6 +125,34 @@ function hotelDetail({ role, room, days, murderer }: Doc<"hotelHistory">) {
   return { kind: "hotelHistory" as const, role, room, days, murderer };
 }
 
+async function matchDetail(
+  ctx: QueryCtx,
+  table: Doc<"games">["historyTable"],
+  id: Doc<"gameHistory">["detailId"],
+  userId: Id<"users">,
+) {
+  switch (table) {
+    case "eqGuessHistory":
+      return eqGuessDetail(ctx, (await ctx.db.get(id as Id<"eqGuessHistory">))!, userId);
+    case "chessHistory":
+      return chessDetail(ctx, (await ctx.db.get(id as Id<"chessHistory">))!, userId);
+    case "wordGuessHistory":
+      return wordGuessDetail((await ctx.db.get(id as Id<"wordGuessHistory">))!);
+    case "hotelHistory":
+      return hotelDetail((await ctx.db.get(id as Id<"hotelHistory">))!);
+    case "realityHistory":
+      return realityDetail(ctx, (await ctx.db.get(id as Id<"realityHistory">))!);
+    case "werewolfHistory": {
+      const { role, nights, wolves } = (await ctx.db.get(id as Id<"werewolfHistory">))!;
+      return { kind: table, role, nights, wolves } as const;
+    }
+    case "velvetHistory": {
+      const { score, winners } = (await ctx.db.get(id as Id<"velvetHistory">))!;
+      return { kind: table, score, winners } as const;
+    }
+  }
+}
+
 /** The signed-in player's finished matches across every game, newest first. */
 export const mine = query({
   args: { paginationOpts: paginationOptsValidator },
@@ -141,17 +169,7 @@ export const mine = query({
     const page = await Promise.all(
       results.page.map(async (row) => {
         const game = (await ctx.db.get(row.gameId))!;
-        // Each game's history table has its own shape; switch on the table name.
-        const detail =
-          game.historyTable === "eqGuessHistory"
-            ? await eqGuessDetail(ctx, (await ctx.db.get(row.detailId as Id<"eqGuessHistory">))!, userId)
-            : game.historyTable === "chessHistory"
-              ? await chessDetail(ctx, (await ctx.db.get(row.detailId as Id<"chessHistory">))!, userId)
-              : game.historyTable === "wordGuessHistory"
-                ? wordGuessDetail((await ctx.db.get(row.detailId as Id<"wordGuessHistory">))!)
-                : game.historyTable === "hotelHistory"
-                  ? hotelDetail((await ctx.db.get(row.detailId as Id<"hotelHistory">))!)
-                  : await realityDetail(ctx, (await ctx.db.get(row.detailId as Id<"realityHistory">))!);
+        const detail = await matchDetail(ctx, game.historyTable, row.detailId, userId);
         return {
           id: row._id,
           playedAt: row._creationTime,

@@ -26,6 +26,8 @@ The games so far:
   browser's offline dinosaur game but with its own art, and Bowling.
 - **Hotel Murder** (slug `hotel-murder`), a social deduction game with one
   shared screen and private actions on 4–12 phones.
+- **Werewolf** (`werewolf`), a village against a hidden pack on 4–12 phones.
+- **Velvet Coup** (`velvet-coup`), a bluffing game for 3–12 phones.
 
 ## Tech stack
 
@@ -148,6 +150,8 @@ History is split into a generic layer every game shares and a table per game:
   totals leave out. Rounds where nobody clears a cactus aren't saved.
 - `hotelHistory`: one row per player with their room, role, nights played
   and the murderer’s name. `recordResult` gives every player their team result.
+- `werewolfHistory` stores the player's role, nights and pack members.
+  `velvetHistory` stores the player's seal count and the top scorers.
 - `chessHistory`: the variant, who played which color, the winner and how it
   ended, the start and final positions (FEN), every move in SAN, and the
   clock.
@@ -339,6 +343,34 @@ browser.
   when everyone active locks in or the timer expires. Missed actions are
   skipped. Turn numbers keep advancing across games to reject delayed taps
   and timers. Reopening keeps seats and settings and clears all cards.
+
+The shared board and night action picker use the same numbered bedrooms.
+Only a phone can highlight its owner’s room or a selected target. Dark rooms
+are out. Public names and roles appear on the board at the end.
+
+## Werewolf and Velvet Coup
+
+Both use Hotel Murder’s QR lobby, controller token, timers, turn counter,
+replay and history flow under their own slugs. The optional `hotels.party`
+field holds either a village or a court. Existing hotel rooms keep their
+original player array. The server derives legal options from the same code
+used to build the private phone view and validates each selection.
+
+- **Werewolf.** One wolf per four players, a Seer, an Herbalist and villagers.
+  At night wolves can see their pack and vote on a non-wolf victim. The
+  Herbalist guards one player with no consecutive repeats. The Seer learns
+  whether a player is a wolf. Villagers tap Sleep. By day, everyone still
+  alive votes to banish a player. Most votes wins, ties spare everyone.
+  The pack wins at parity, the village wins by removing every wolf, and
+  unresolved matches draw after one day per starting player.
+- **Velvet Coup.** Each of five rounds deals an independent secret house to
+  each player. The first phase collects claims (30 seconds by default), then
+  everyone sees the claims and may challenge one rival or pass (45 seconds).
+  An exposed bluff earns no house reward and is excluded from house counts.
+  Crown earns three seals, Lantern four if alone or one otherwise, and Rose
+  two plus one for each other Rose, capped at four. A correct challenge adds
+  two seals and a wrong one costs one, with a floor of zero. Highest total
+  wins. Tied leaders draw. Missing a phase skips that action.
 
 ## Adding a game
 

@@ -19,14 +19,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function lobby(count = 4) {
+async function lobby(count = 4, variant?: "werewolf" | "velvet-coup") {
   const t = convexTest(schema, modules);
   async function account() {
     const subject = await t.run((ctx) => ctx.db.insert("users", {}));
     return t.withIdentity({ subject });
   }
   const host = await account();
-  const code = await host.mutation(game.create, {});
+  const code = await host.mutation(game.create, { game: variant });
   const phones = [];
   for (let i = 0; i < count; i++) {
     // The first player also owns the shared screen.
@@ -169,4 +169,114 @@ test("ties spare everyone, guards cannot repeat and the last day ends automatica
   await advance(45);
   await advance(120);
   expect((await screen()).ending).toBe("escaped");
+});
+
+test.each(["werewolf", "velvet-coup"] as const)(
+  "%s never sends a spectator a card or accepts their action",
+  async (variant) => {
+    const { phones, account, screen, code, start } = await lobby(4, variant);
+    await start();
+    const before = await screen();
+    expect(before.party?.private).toBeNull();
+    expect(before.party?.rows.every((p) => p.reveal === null)).toBe(true);
+    const outsider = await account();
+    const first = (await phones[0].view()).party!.private!;
+    expect((await outsider.query(game.get, phones[0].key))?.party?.private).toBeNull();
+    await expect(
+      outsider.mutation(game.act, { ...phones[0].key, turn: 1, target: first.options[0].target }),
+    ).rejects.toThrow("active");
+    await expect(phones[0].act(1, 999)).rejects.toThrow("available");
+    await phones[0].act(1, first.options[0].target);
+    expect(await screen()).toEqual({ ...before, submitted: 1 });
+    await expect(phones[0].act(1, first.options[0].target)).rejects.toThrow("locked");
+    await expect(outsider.mutation(game.reopen, { code })).rejects.toThrow("host");
+  },
+);
+
+test("Werewolf protects a player, gives only the Seer a reading and records the village win", async () => {
+  const { phones, screen, start, host, code } = await lobby(4, "werewolf");
+  await start();
+  const cards = await Promise.all(phones.map(async (p) => (await p.view()).party!.private!.card));
+  const wolf = cards.indexOf("Wolf"),
+    victim = cards.indexOf("Villager");
+  await expect(phones[wolf].act(1, wolf)).rejects.toThrow("available");
+  await expect(phones[victim].act(1, wolf)).rejects.toThrow("available");
+  for (const [i, p] of phones.entries()) await p.act(1, i === victim ? -1 : cards[i] === "Seer" ? wolf : victim);
+  const day = await screen();
+  expect(day.phase).toBe("day");
+  expect(day.news[0]).toContain("safe");
+  for (const [i, p] of phones.entries()) {
+    const notes = (await p.view()).party!.private!.notes;
+    expect(notes).toEqual(cards[i] === "Seer" ? [`Player ${wolf} is a wolf.`] : []);
+    await p.act(2, i === wolf ? victim : wolf);
+  }
+  expect((await screen()).party).toMatchObject({ winner: "Village" });
+  for (const [i, p] of phones.entries()) {
+    const { page } = await p.client.query(api.history.mine, { paginationOpts: { numItems: 5, cursor: null } });
+    expect(page[0]).toMatchObject({
+      result: i === wolf ? "loss" : "win",
+      detail: { kind: "werewolfHistory", role: cards[i] },
+    });
+  }
+  await host.mutation(game.reopen, { code });
+  expect((await phones[0].view()).party).toBeNull();
+  await start();
+  await expect(phones[0].act(1, -1)).rejects.toThrow("ended");
+});
+
+test("pack members see each other privately, cannot attack each other, and ties spare everyone", async () => {
+  const { phones, screen, start, advance } = await lobby(8, "werewolf");
+  await start();
+  const cards = await Promise.all(phones.map(async (p) => (await p.view()).party!.private!));
+  const wolves = cards.flatMap((p, i) => (p.card === "Wolf" ? [i] : []));
+  expect(wolves).toHaveLength(2);
+  expect(cards[wolves[0]].notes).toEqual(["Your pack · Player " + wolves[1]]);
+  await expect(phones[wolves[0]].act(1, wolves[1])).rejects.toThrow("available");
+  const targets = cards[wolves[0]].options;
+  for (const [i, w] of wolves.entries()) await phones[w].act(1, targets[i].target);
+  await advance(45);
+  expect((await screen()).news[0]).toContain("safe");
+});
+
+test("Velvet Coup exposes challenged bluffs, scores five rounds, then clears the court", async () => {
+  const { host, code, phones, screen, start } = await lobby(3, "velvet-coup");
+  await start();
+  for (let round = 1; round <= 5; round++) {
+    const turn = 2 * round - 1;
+    const first = (await phones[0].view()).party!.private!;
+    const bluff = first.options.find((o) => o.label !== first.card)!;
+    await phones[0].act(turn, bluff.target);
+    await phones[1].act(turn, 1);
+    await phones[2].act(turn, 0);
+    const contest = await screen();
+    expect(contest.party?.rows[0]).toMatchObject({ claim: bluff.label, reveal: null });
+    await expect(phones[0].act(turn + 1, 0)).rejects.toThrow("available");
+    await phones[0].act(turn + 1, -1);
+    await phones[1].act(turn + 1, 0);
+    await phones[2].act(turn + 1, -1);
+    expect((await screen()).party?.rows.map((p) => ("score" in p ? p.score : null))).toEqual([
+      0,
+      round * 6,
+      round * 3,
+    ]);
+  }
+  expect((await screen()).party).toMatchObject({ winners: [1] });
+  const { page } = await phones[1].client.query(api.history.mine, {
+    paginationOpts: { numItems: 5, cursor: null },
+  });
+  expect(page[0]).toMatchObject({ result: "win", detail: { kind: "velvetHistory", score: 30 } });
+  await host.mutation(game.reopen, { code });
+  await start();
+  expect((await screen()).party?.rows[0]).toMatchObject({ score: 0, reveal: null, claim: null });
+});
+
+test("missed claims cannot be challenged and an idle court finishes in a draw", async () => {
+  const { phones, screen, start, advance } = await lobby(3, "velvet-coup");
+  await start();
+  for (let round = 1; round <= 5; round++) {
+    await advance(30);
+    await expect(phones[0].act(2 * round, 1)).rejects.toThrow("available");
+    await advance(45);
+  }
+  expect((await screen()).party).toMatchObject({ winners: [0, 1, 2] });
 });

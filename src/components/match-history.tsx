@@ -154,6 +154,14 @@ function MatchCard({ match, index }: { match: Match; index: number }) {
           <WordSummary d={d} />
         ) : d?.kind === "realityHistory" ? (
           <RealitySummary d={d} />
+        ) : d?.kind === "werewolfHistory" ? (
+          <p className="text-muted-foreground wrap-anywhere">
+            {d.role} · {plural(d.nights, "night")} · Wolf pack · {d.wolves.join(", ")}
+          </p>
+        ) : d?.kind === "velvetHistory" ? (
+          <p className="text-muted-foreground wrap-anywhere">
+            {plural(d.score, "seal")} · Top score by {d.winners.join(", ")}
+          </p>
         ) : d?.kind === "hotelHistory" ? (
           <p className="text-muted-foreground">
             {d.role} in room {d.room} · {plural(d.days, "night")} · {d.murderer} was the murderer.

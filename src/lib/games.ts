@@ -1,4 +1,13 @@
-import { ChessKnight, Hotel, Smartphone, SquareEqual, WholeWord, type LucideIcon } from "lucide-react";
+import {
+  ChessKnight,
+  Crown,
+  Hotel,
+  MoonStar,
+  Smartphone,
+  SquareEqual,
+  WholeWord,
+  type LucideIcon,
+} from "lucide-react";
 
 export type Game = {
   slug: string;
@@ -49,5 +58,21 @@ export const games: Game[] = [
       "One murderer, a hotel full of suspects. Check in on your phones, act in secret and follow the investigation on one big screen.",
     icon: Hotel,
     color: "var(--hotel-rose)",
+  },
+  {
+    slug: "werewolf",
+    name: "Werewolf",
+    description:
+      "Wolves hunt at night. Find the pack before it takes over your village. Play with 4–12 phones and one shared screen.",
+    icon: MoonStar,
+    color: "var(--wolf-pine)",
+  },
+  {
+    slug: "velvet-coup",
+    name: "Velvet Coup",
+    description:
+      "Claim a royal house, call a bluff and collect the most seals in five rounds. For 3–12 players on phones.",
+    icon: Crown,
+    color: "var(--court-gold)",
   },
 ];

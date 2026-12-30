@@ -9,9 +9,9 @@ import { Confetti } from "@/components/confetti";
 import { play } from "@/lib/sound";
 import type { Room } from "./app";
 import { useAction } from "./use-action";
-import { Hotel } from "./hotel";
+import { HotelBoard } from "./board";
 
-function Clock({ deadline }: { deadline: number }) {
+export function Clock({ deadline }: { deadline: number }) {
   const [now, setNow] = useState(Date.now);
   const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
   useEffect(() => {
@@ -65,34 +65,37 @@ export function Game({ room, token }: { room: Room; token?: string }) {
       </div>
     );
   return (
-    <div className="grid gap-5">
-      <section className="flex items-end overflow-hidden rounded-3xl bg-(--hotel-night) text-(--hotel-paper)">
-        <div key={room.turn} className="anim-rise grid flex-1 gap-3 p-6 sm:p-9">
-          <h2 className="flex items-center gap-2 text-2xl font-bold sm:text-4xl">
+    <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr] lg:items-center">
+      <HotelBoard room={room} />
+      <div className="grid min-w-0 gap-4">
+        <section
+          key={room.turn}
+          className="anim-rise grid gap-2 rounded-2xl bg-(--hotel-night) p-5 text-(--hotel-paper)"
+        >
+          <h2 className="flex items-center gap-2 text-2xl font-bold">
             {night ? <Moon /> : <Sun />}
             {title}
           </h2>
-          <div className="text-7xl leading-none text-(--hotel-brass) sm:text-8xl">{clock}</div>
-          <p className="text-xl font-semibold sm:text-2xl">{instruction}</p>
-          <p className="text-lg">{progress}</p>
-        </div>
-        <Hotel day={!night} className="hidden w-2/5 md:block" />
-      </section>
-      {token && <p>You’re watching this game. Check in when the hotel reopens.</p>}
-      <p className="text-2xl font-bold tracking-tight wrap-anywhere sm:text-4xl" role="status">
-        {news[0] ?? "A murderer has checked in."}
-      </p>
-      <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">
-        {roster.map((p) => (
-          <li
-            key={p.name}
-            className={`border-b py-3 text-xl font-semibold wrap-anywhere ${p.out ? "text-muted-foreground line-through" : ""}`}
-          >
-            {p.name}
-            {p.out && <span className="sr-only"> (out)</span>}
-          </li>
-        ))}
-      </ul>
+          <div className="text-6xl leading-none text-(--hotel-brass)">{clock}</div>
+          <p className="text-xl font-semibold">{instruction}</p>
+          <p>{progress}</p>
+        </section>
+        {token && <p>You’re watching this game. Check in when the hotel reopens.</p>}
+        <p className="text-2xl font-bold tracking-tight wrap-anywhere" role="status">
+          {news[0] ?? "A murderer has checked in."}
+        </p>
+        <ul className="flex flex-wrap gap-2" aria-label="Guests">
+          {roster.map((p) => (
+            <li
+              key={p.name}
+              className={`rounded-md bg-card px-3 py-1 font-semibold wrap-anywhere ${p.out ? "text-muted-foreground line-through" : ""}`}
+            >
+              {p.name}
+              {p.out && <span className="sr-only"> (out)</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
       {news.length > 1 && (
         <ul className="space-y-1 wrap-anywhere text-muted-foreground">
           {news.slice(1).map((item, i) => (
@@ -138,23 +141,35 @@ function Actions({ room, me, token }: Phone) {
               ? roles[me.role].hint
               : "Talk it over, then vote to evict a suspect. A tie means nobody leaves."}
           </p>
-          <div className={`grid gap-2 ${night ? "grid-cols-3" : "grid-cols-2"}`}>
-            {options.map((n) => (
-              <Button
-                key={n}
-                variant={choice === n ? "default" : "outline"}
-                aria-pressed={choice === n}
-                className="h-auto min-h-12 min-w-0 py-2 text-base font-bold whitespace-normal wrap-anywhere"
-                disabled={busy}
-                onClick={() => {
-                  setChoice(n);
-                  play("tap");
-                }}
-              >
-                {night ? n : label(n)}
-              </Button>
-            ))}
-          </div>
+          {night ? (
+            <HotelBoard
+              room={room}
+              options={busy ? [] : options}
+              choice={choice}
+              choose={(n) => {
+                setChoice(n);
+                play("tap");
+              }}
+            />
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              {options.map((n) => (
+                <Button
+                  key={n}
+                  variant={choice === n ? "default" : "outline"}
+                  aria-pressed={choice === n}
+                  className="h-auto min-h-12 min-w-0 py-2 text-base font-bold whitespace-normal wrap-anywhere"
+                  disabled={busy}
+                  onClick={() => {
+                    setChoice(n);
+                    play("tap");
+                  }}
+                >
+                  {label(n)}
+                </Button>
+              ))}
+            </div>
+          )}
           <Button
             disabled={busy || choice === undefined}
             className="h-auto min-h-13 py-2 text-base whitespace-normal wrap-anywhere"
@@ -233,19 +248,23 @@ function Results({ room, screen }: { room: Room; screen: boolean }) {
         {room.ending === "escaped" && <p>The killer escaped after the final vote.</p>}
         {room.ending === "alone" && <p>Only two players remain.</p>}
       </div>
-      <ul className="divide-y">
-        {room.roster.map((p, i) => (
-          <li key={p.name} className="flex items-center justify-between gap-2 py-3">
-            <strong className="wrap-anywhere">
-              {p.name}
-              {room.seat === i ? " (you)" : ""}
-            </strong>
-            <span className="shrink-0">
-              {p.reveal?.role} · Room {p.reveal?.room}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {screen ? (
+        <HotelBoard room={room} />
+      ) : (
+        <ul className="divide-y">
+          {room.roster.map((p, i) => (
+            <li key={p.name} className="flex items-center justify-between gap-2 py-3">
+              <strong className="wrap-anywhere">
+                {p.name}
+                {room.seat === i ? " (you)" : ""}
+              </strong>
+              <span className="shrink-0">
+                {p.reveal?.role} · Room {p.reveal?.room}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       {screen && (
         <Button className="h-12 text-lg" disabled={busy} onClick={() => run(() => reopen({ code: room.code }))}>
           Play again in this hotel

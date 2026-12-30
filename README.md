@@ -28,7 +28,15 @@ This is a personal project, tested on the deployed website with friends and fami
 - **Hotel Murder.** Host on a shared screen and check in 4–12 players by QR
   or code. Each phone gets a private room and role. Choose an action at night,
   then discuss clues and vote by day. The host can set each time limit before
-  starting. The game handles the reveals and timers without a narrator.
+  starting. Tap a furnished room on your phone. The shared hotel board shows
+  which rooms are still occupied and reveals identities at the end.
+- **Werewolf.** 4–12 players. Hunt with the pack or protect the village.
+  Your phone handles night actions and daytime votes without a narrator.
+- **Velvet Coup.** 3–12 players. Claim a royal house, challenge a bluff and
+  collect seals over five rounds in this original card game.
+
+All three use one shared screen, a QR code and one account per phone. Guest
+accounts work. The host can set both phase timers before starting.
 
 ## Features
 

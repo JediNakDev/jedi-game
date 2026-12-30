@@ -1,5 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { village, wolfRole } from "./lib/werewolf";
+import { court } from "./lib/velvetCoup";
 
 export const vChessVariant = v.union(v.literal("classic"), v.literal("fischerRandom"));
 export const vChessEnd = v.union(
@@ -55,6 +57,8 @@ export default defineSchema({
       v.literal("wordGuessHistory"),
       v.literal("realityHistory"),
       v.literal("hotelHistory"),
+      v.literal("werewolfHistory"),
+      v.literal("velvetHistory"),
     ),
   }).index("by_slug", ["slug"]),
 
@@ -70,6 +74,8 @@ export default defineSchema({
       v.id("wordGuessHistory"),
       v.id("realityHistory"),
       v.id("hotelHistory"),
+      v.id("werewolfHistory"),
+      v.id("velvetHistory"),
     ),
   })
     .index("by_user", ["userId"])
@@ -151,7 +157,21 @@ export default defineSchema({
     murderer: v.string(),
   }),
 
+  werewolfHistory: defineTable({
+    gameId: v.id("hotels"),
+    role: wolfRole,
+    nights: v.number(),
+    wolves: v.array(v.string()),
+  }),
+  velvetHistory: defineTable({
+    gameId: v.id("hotels"),
+    score: v.number(),
+    winners: v.array(v.string()),
+  }),
+
+  // Shared party room. Older rooms and Hotel Murder use the original players field.
   hotels: defineTable({
+    party: v.optional(v.union(village, court)),
     code: v.string(),
     hostId: v.id("users"),
     nightSeconds: v.number(),
