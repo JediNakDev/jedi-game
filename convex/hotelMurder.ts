@@ -255,7 +255,8 @@ export const start = mutation({
     );
     hotel.players = players;
     hotel.marks = marks;
-    await begin(ctx, hotel, "day", 1);
+    // Nobody has a clue before the first night, so the game opens with it.
+    await begin(ctx, hotel, "night", 1);
   },
 });
 
@@ -284,10 +285,10 @@ async function advance(ctx: MutationCtx, hotel: Hotel) {
   if (!hotel.marks) return;
   const floors = (hotel.setup ?? defaultSetup(players.length)).floors;
   const { news, ending } = night ? dawn(players, floors, hotel.marks, day) : vote(players, hotel.marks, day);
-  hotel.news.unshift(`${night ? "Morning" : "Vote"} ${night ? day + 1 : day} · ${news}`);
+  hotel.news.unshift(`${night ? "Morning" : "Vote"} ${day} · ${news}`);
   if (!ending) {
-    if (night) return await begin(ctx, hotel, "day", day + 1);
-    return await begin(ctx, hotel, "night", day);
+    if (night) return await begin(ctx, hotel, "day", day);
+    return await begin(ctx, hotel, "night", day + 1);
   }
   await ctx.db.patch(hotel._id, {
     phase: "finished",

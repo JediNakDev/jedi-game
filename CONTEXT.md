@@ -352,6 +352,8 @@ browser.
   The host can change floors, markers, specialist roles (at most one per
   player) and timers before starting. Roles and keys shuffle separately.
   Initial markers and keys come from the same deck without replacement.
+- The game opens with night 1, so the first vote comes after the first clues.
+  Night N is followed by day N.
 - Each day, survivors discuss and vote at the same time. Votes open the moment
   the day starts, and the day ends once every survivor has voted or after
   120 seconds. Each survivor votes for an unmarked room. A plurality opens it.

@@ -214,7 +214,7 @@ function Rules({ game }: Props) {
               which, so they can claim it.
             </p>
             <p>
-              <strong>Day.</strong> Discuss the clues and vote for an unmarked room on your phone whenever
+              <strong>Day.</strong> The game opens with night 1, so the first vote comes after the first clues. Discuss the clues and vote for an unmarked room on your phone whenever
               you’re ready. The day ends when everyone has voted or time runs out.
               The most votes open the room. Ties spare everyone. An empty room is marked. An occupant is eliminated without revealing their role.
             </p>
