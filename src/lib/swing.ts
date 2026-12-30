@@ -52,11 +52,28 @@ export class SwingMeter {
 /** Pixels a millisecond: the slowest flick that throws, and a full-speed one. */
 const SLOW_FLICK = 0.4;
 const FAST_FLICK = 3;
+/** The end of the flick sets the speed, and the whole stroke its line and curve. */
 const FLICK_MS = 120;
+const STROKE_MS = 600;
+/** A stroke shorter than this, in pixels, is too short to read a curve from. */
+const CURVE_PX = 40;
+/** Radians the stroke turns from start to end: below the first is straight, the second is full spin. */
+const LEAST_CURVE = 0.15;
+const FULL_CURVE = 0.8;
 
-/** The other way to throw: flicking the ball up the screen. Leaning the flick spins it. */
+type Point = { at: number; x: number; y: number };
+export type Flick = Swing & { lean: number };
+
+/** The direction from one point to another, 0 straight up the screen, positive to the right. */
+const heading = (from: Point, to: Point) => Math.atan2(to.x - from.x, from.y - to.y);
+
+/**
+ * The other way to throw: flicking the ball up the screen. The ball heads the
+ * way the stroke leans, and curving the stroke spins it, so a stroke that
+ * bends right at the end hooks right.
+ */
 export class FlickMeter {
-  private points: { at: number; x: number; y: number }[] = [];
+  private points: Point[] = [];
 
   add(at: number, x: number, y: number) {
     this.points.push({ at, x, y });
@@ -66,13 +83,38 @@ export class FlickMeter {
     this.points = [];
   }
 
-  release(at: number): Swing | null {
+  /** `lean` is how far sideways the stroke went for each pixel up. */
+  release(at: number): Flick | null {
     const recent = this.points.filter((p) => at - p.at <= FLICK_MS);
     if (recent.length < 2) return null;
-    const [first, last] = [recent[0], recent[recent.length - 1]];
-    const time = Math.max(1, last.at - first.at);
-    const up = (first.y - last.y) / time;
+    const time = Math.max(1, recent[recent.length - 1].at - recent[0].at);
+    const up = (recent[0].y - recent[recent.length - 1].y) / time;
     if (up < SLOW_FLICK) return null;
-    return { speed: ramp(up, SLOW_FLICK, FAST_FLICK), spin: ramp((last.x - first.x) / time / up, 0.15, 1) };
+
+    // The stroke starts where the finger was lowest, so a wind-up doesn't count.
+    let stroke = this.points.filter((p) => at - p.at <= STROKE_MS);
+    const lowest = stroke.reduce((low, p, i) => (p.y >= stroke[low].y ? i : low), 0);
+    stroke = stroke.slice(lowest);
+    const [first, last] = [stroke[0], stroke[stroke.length - 1]];
+    const lean = (last.x - first.x) / Math.max(1, first.y - last.y);
+    return { speed: ramp(up, SLOW_FLICK, FAST_FLICK), spin: curveOf(stroke), lean };
   }
+}
+
+/** How much a stroke turns between its first and last thirds, as spin from -1 to 1. */
+function curveOf(stroke: Point[]) {
+  const lengths = [0];
+  for (let i = 1; i < stroke.length; i++) {
+    const [a, b] = [stroke[i - 1], stroke[i]];
+    lengths.push(lengths[i - 1] + Math.hypot(b.x - a.x, b.y - a.y));
+  }
+  const total = lengths[lengths.length - 1];
+  if (total < CURVE_PX) return 0;
+  const last = stroke.length - 1;
+  const at = (share: number) => lengths.findIndex((l) => l >= total * share);
+  const start = heading(stroke[0], stroke[at(1 / 3)]);
+  const end = heading(stroke[Math.min(at(2 / 3), last - 1)], stroke[last]);
+  // Keep the turn between -pi and pi.
+  const turn = Math.atan2(Math.sin(end - start), Math.cos(end - start));
+  return ramp(turn, LEAST_CURVE, FULL_CURVE);
 }

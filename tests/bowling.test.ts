@@ -1,5 +1,6 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { LANE, STEP_MS, newRoll, playThrow, stepRoll, type Throw } from "../convex/lib/bowling";
+import { FlickMeter } from "../src/lib/swing";
 
 const FULL_RACK = 1023;
 const straight: Throw = { stand: 0, aim: 0, speed: 1, spin: 0 };
@@ -40,4 +41,40 @@ test("a slow straight throw reaches the rack and knocks down pins", () => {
   const result = playThrow({ ...straight, speed: 0 }, FULL_RACK);
   expect(result.left).not.toBe(FULL_RACK);
   expect(result.ms).toBeGreaterThan(3000);
+});
+
+describe("flicking the ball", () => {
+  /** A stroke up the screen, `bend` pixels sideways at each step squared, so it curves. */
+  function flick(lean: number, bend: number) {
+    const meter = new FlickMeter();
+    let x = 200;
+    for (let i = 0; i <= 10; i++) {
+      x += lean * 30 + bend * i;
+      meter.add(i * 10, x, 600 - i * 30);
+    }
+    return meter.release(100)!;
+  }
+
+  test("a straight flick up rolls straight", () => {
+    expect(flick(0, 0)).toMatchObject({ spin: 0, lean: 0 });
+  });
+
+  test("a straight flick that leans doesn't spin", () => {
+    const thrown = flick(0.3, 0);
+    expect(thrown.spin).toBe(0);
+    expect(thrown.lean).toBeCloseTo(0.3);
+  });
+
+  test("bending right at the end hooks right, and left hooks left", () => {
+    expect(flick(0, 3).spin).toBeGreaterThan(0.3);
+    expect(flick(0, -3).spin).toBeLessThan(-0.3);
+  });
+
+  test("a wind-up down the screen before the flick doesn't count", () => {
+    const meter = new FlickMeter();
+    meter.add(0, 100, 400);
+    meter.add(50, 300, 600);
+    for (let i = 1; i <= 10; i++) meter.add(50 + i * 10, 300, 600 - i * 30);
+    expect(meter.release(150)).toMatchObject({ spin: 0, lean: 0 });
+  });
 });

@@ -310,7 +310,8 @@ browser.
   swings and lets go. The hardest pull in the last 0.7 seconds sets the speed
   and turning the wrist sets the spin. Holding means that picking the phone up
   or swinging back can't throw by mistake. Flicking the ball up works too,
-  for devices with no sensor.
+  for devices with no sensor. The flick's lean moves the aim and its curve
+  sets the spin, and the pad draws the finger's path.
 - **The server decides every throw.** A throw can wait for the server, unlike a
   jump, so phones call `bowling.roll` directly and don't use WebRTC. The
   mutation adds a little random stray, more on hard throws, runs the physics in

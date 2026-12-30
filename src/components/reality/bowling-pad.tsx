@@ -8,7 +8,7 @@ import { FRAMES, MAX_AIM, rackBefore } from "../../../convex/lib/bowling";
 import { Button } from "@/components/ui/button";
 import { errorText } from "@/lib/errors";
 import { play } from "@/lib/sound";
-import { FlickMeter, SwingMeter, type Swing } from "@/lib/swing";
+import { FlickMeter, SwingMeter, type Flick, type Swing } from "@/lib/swing";
 import { BowlingBall, PinSpots } from "./bowling-art";
 import { throwName, useThrowPlayback, type Lane } from "./bowling-lane";
 import { ControllerShell } from "./controller-shell";
@@ -21,6 +21,10 @@ import { useMotion } from "./use-motion";
 const AIM_SEND_MS = 120;
 /** A throw for keyboards and screen readers, which can't swing. */
 const PLAIN_THROW: Swing = { speed: 0.6, spin: 0 };
+/** Inches the aim moves at the pins for a flick leaning one pixel sideways for each one up. */
+const LEAN_AIM = 24;
+
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** The phone as a bowler's arm: line up, hold the ball, swing and let go. */
 export function BowlingController({ room, padId, onDisconnect }: {
@@ -120,7 +124,7 @@ function Bowler({ code, padId, lane }: { code: string; padId: string; lane: Lane
     return () => clearTimeout(timer);
   }, [place, setAim, code, padId]);
 
-  async function send(swung: Swing | null) {
+  async function send(swung: Swing | null, aim = place.aim) {
     if (busy || sheet.done) return;
     if (!swung) {
       setNote(works === false ? "Flick the ball up to throw it." : "Too gentle. Swing your arm, then let go.");
@@ -135,7 +139,7 @@ function Bowler({ code, padId, lane }: { code: string; padId: string; lane: Lane
     setSent(ball);
     navigator.vibrate?.(40);
     try {
-      await roll({ code, padId, ball, ...place, ...swung });
+      await roll({ code, padId, ball, stand: place.stand, aim, speed: swung.speed, spin: swung.spin });
     } catch (e) {
       setNote(errorText(e));
       setSent(null);
@@ -145,7 +149,23 @@ function Bowler({ code, padId, lane }: { code: string; padId: string; lane: Lane
   function release(at: number | null) {
     if (!holding) return;
     setHolding(false);
-    if (at !== null) void send(swing.release() ?? flick.release(at));
+    if (at === null) return;
+    const swung = swing.release();
+    if (swung) return void send(swung);
+    const flicked: Flick | null = flick.release(at);
+    const aim = flicked ? clamp(place.aim + flicked.lean * LEAN_AIM, -MAX_AIM, MAX_AIM) : place.aim;
+    void send(flicked, aim);
+  }
+
+  // The finger's path while holding, so a curved flick shows its curve.
+  const trail = useRef<SVGPolylineElement>(null);
+  function draw(e: React.PointerEvent<HTMLButtonElement>, start = false) {
+    const line = trail.current;
+    if (!line) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const points = start ? [] : (line.getAttribute("points") ?? "").split(" ").filter(Boolean);
+    points.push(`${Math.round(e.clientX - box.left)},${Math.round(e.clientY - box.top)}`);
+    line.setAttribute("points", points.join(" "));
   }
 
   const result = landed > cleared ? throwName(lane.throws, cleared) : null;
@@ -166,7 +186,7 @@ function Bowler({ code, padId, lane }: { code: string; padId: string; lane: Lane
       : busy
         ? "Watch the screen."
         : (note ??
-          (works === false ? "Then flick it up to throw." : holding ? "Let go to throw." : "Swing your arm and let go."));
+          (works === false ? "Then flick it up. Curve the flick to hook it." : holding ? "Let go to throw." : "Swing your arm and let go."));
 
   return (
     <>
@@ -189,13 +209,17 @@ function Bowler({ code, padId, lane }: { code: string; padId: string; lane: Lane
           swing.hold();
           flick.hold();
           flick.add(e.timeStamp, e.clientX, e.clientY);
+          draw(e, true);
           setNote(null);
           setHolding(true);
           play("tap");
           navigator.vibrate?.(15);
         }}
         onPointerMove={(e) => {
-          if (holding) flick.add(e.timeStamp, e.clientX, e.clientY);
+          if (!holding) return;
+          const moves = e.nativeEvent.getCoalescedEvents?.() ?? [];
+          for (const m of moves.length ? moves : [e.nativeEvent]) flick.add(m.timeStamp, m.clientX, m.clientY);
+          draw(e);
         }}
         onPointerUp={(e) => release(e.timeStamp)}
         onPointerCancel={() => release(null)}
@@ -204,8 +228,22 @@ function Bowler({ code, padId, lane }: { code: string; padId: string; lane: Lane
           if (e.detail === 0) void send(PLAIN_THROW);
         }}
         onContextMenu={(e) => e.preventDefault()}
-        className="m-4 flex min-h-0 flex-1 touch-none flex-col items-center justify-center gap-4 rounded-3xl bg-card px-6 text-center shadow-[inset_0_0_0_1px_var(--border)] outline-none [-webkit-touch-callout:none] focus-visible:ring-3 focus-visible:ring-ring"
+        className="relative m-4 flex min-h-0 flex-1 touch-none flex-col items-center justify-center gap-4 rounded-3xl bg-card px-6 text-center shadow-[inset_0_0_0_1px_var(--border)] outline-none [-webkit-touch-callout:none] focus-visible:ring-3 focus-visible:ring-ring"
       >
+        <svg
+          aria-hidden
+          className="pointer-events-none absolute inset-0 size-full overflow-visible transition-opacity duration-300"
+          style={{ opacity: holding ? 0.6 : 0 }}
+        >
+          <polyline
+            ref={trail}
+            fill="none"
+            stroke={`var(--player-${color})`}
+            strokeWidth={10}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
         <span
           className="block transition-[scale,opacity] duration-150"
           style={{ scale: holding ? 1.15 : 1, opacity: busy ? 0.35 : 1 }}

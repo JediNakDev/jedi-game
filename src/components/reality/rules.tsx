@@ -58,7 +58,7 @@ export function RulesButton({ game }: { game?: RealityGame }) {
             <li>Slide Aim left or right to point the dotted line at the pins.</li>
             <li>Hold the ball on your phone, swing your arm, and lift your thumb to throw. Keep hold of the phone itself.</li>
             <li>Swing harder for more speed, but hard throws stray more. Turn your wrist as you swing to curve the ball.</li>
-            <li>Flicking the ball up the screen works too.</li>
+            <li>Flicking the ball up the screen works too. The ball goes the way you flick, and curving the flick hooks it.</li>
             <li>A strike adds your next two balls, and a spare adds your next one.</li>
             <li>With no phone, aim with the left and right arrow keys, then hold space and let go.</li>
           </Section>
