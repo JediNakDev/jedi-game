@@ -65,7 +65,7 @@ export const games: Game[] = [
     tag: "Boardgame",
     name: "Hotel Murder",
     description:
-      "Four days to find the murderer’s room. Compare clues, bluff and vote at dusk with 4–12 phones and one shared screen.",
+      "Four days to find the murderer’s room. Compare clues, bluff and vote by day with 4–12 phones and one shared screen.",
     icon: Hotel,
     color: "var(--hotel-rose)",
   },
