@@ -97,7 +97,7 @@ export function openTable(playerCount: number, firstSeat: number, random: () => 
 export function winners(state: TableState): number[] {
   const pts = state.players.map(pointsOf);
   const max = Math.max(...pts);
-  let cand = state.players.map((_, i) => i).filter((i) => pts[i] === max);
+  const cand = state.players.map((_, i) => i).filter((i) => pts[i] === max);
   const fewest = Math.min(...cand.map((i) => state.players[i].cards.length));
   return cand.filter((i) => state.players[i].cards.length === fewest);
 }
@@ -127,14 +127,13 @@ function anyActionPossible(state: TableState, seat: number): boolean {
 }
 export function takeTurn(state: TableState, action: Action): Result {
   if (state.finished) return err("The game is finished.");
-  if (!action || typeof action !== "object" || typeof (action as any).kind !== "string") return err("Choose an action.");
+  if (!action || typeof action !== "object" || typeof (action as Record<string, unknown>).kind !== "string") return err("Choose an action.");
   const seat = state.current;
-  const p = state.players[seat];
   const next: TableState = JSON.parse(JSON.stringify(state));
   const np = next.players[seat];
   let move = "";
   const validateReturns = (gains: number[]): Result | null => {
-    const returns = (action as any).returns ?? [0, 0, 0, 0, 0, 0];
+    const returns = (action as Record<string, unknown>).returns ?? [0, 0, 0, 0, 0, 0];
     if (!Array.isArray(returns) || returns.length !== 6 || returns.some((n) => !isInt(n) || n < 0)) return err("Returns must be six whole numbers.");
     const after = np.tokens.map((n, i) => n + gains[i] - returns[i]);
     if (after.some((n) => n < 0)) return err("You cannot return tokens you do not hold.");
@@ -180,7 +179,7 @@ export function takeTurn(state: TableState, action: Action): Result {
     move = `bought ${designOf(action.card).name}`;
   } else if (action.kind === "reserve") {
     if (np.reserved.length >= 3) return err("You already reserve three cards.");
-    let gains = [0, 0, 0, 0, 0, 0];
+    const gains = [0, 0, 0, 0, 0, 0];
     if (action.source === "table") {
       if (!isInt(action.card) || action.card < 0 || action.card >= 90) return err("Choose a card.");
       const li = next.rows.findIndex((r) => r.includes(action.card));
@@ -203,14 +202,15 @@ export function takeTurn(state: TableState, action: Action): Result {
   } else return err("Choose an action.");
   // Patron
   const qual = qualifying(next, seat);
+  const patron: unknown = (action as Record<string, unknown>).patron;
   if (qual.length === 0) {
-    if ((action as any).patron !== undefined) return err("No patron qualifies.");
+    if (patron !== undefined) return err("No patron qualifies.");
   } else if (qual.length === 1) {
-    if ((action as any).patron !== undefined && (action as any).patron !== qual[0]) return err("Choose a qualifying patron.");
+    if (patron !== undefined && (!isInt(patron) || patron !== qual[0])) return err("Choose a qualifying patron.");
     next.patrons = next.patrons.filter((x) => x !== qual[0]); np.patrons.push(qual[0]);
   } else {
-    if (!isInt((action as any).patron) || !qual.includes((action as any).patron)) return err("Choose a patron.");
-    next.patrons = next.patrons.filter((x) => x !== (action as any).patron); np.patrons.push((action as any).patron);
+    if (!isInt(patron) || !qual.includes(patron as number)) return err("Choose a patron.");
+    next.patrons = next.patrons.filter((x) => x !== patron as number); np.patrons.push(patron as number);
   }
   np.turns++; np.misses = 0;
   next.lastMove = move;

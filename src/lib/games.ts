@@ -3,6 +3,7 @@ import {
   ChessKnight,
   ChessRook,
   Footprints,
+  Gem,
   Hotel,
   MoonStar,
   SquareEqual,
@@ -68,6 +69,15 @@ export const games: Game[] = [
       "Four days to find the murderer’s room. Compare clues, bluff and vote by day with 4–12 phones and one shared screen.",
     icon: Hotel,
     color: "var(--hotel-rose)",
+  },
+  {
+    slug: "gem-guild",
+    tag: "Boardgame",
+    name: "Gem Guild",
+    description:
+      "Collect gems, buy cards and win patrons. First to 15 points, then everyone finishes their round. Play with 2–4 phones and one shared screen.",
+    icon: Gem,
+    color: "var(--gem-gold)",
   },
   {
     slug: "werewolf",

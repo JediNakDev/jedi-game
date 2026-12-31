@@ -110,7 +110,7 @@ test("take three, two-of-a-kind, returns over ten, invalid", () => {
 });
 
 test("buy with bonus and gold, reserve table and deck, reserve cap", () => {
-  let s = openTable(2, 0, rng());
+  const s = openTable(2, 0, rng());
   const card = s.rows[0][0];
   // craft affordable
   const c: TableState = JSON.parse(JSON.stringify(s));
@@ -159,7 +159,7 @@ test("random full games conserve tokens and cards and finish", () => {
       const canBuy = (id: number) => { const c = priceFor(id, b); let g = 0; for (let i = 0; i < 5; i++) if (p.tokens[i] < c[i]) g += c[i] - p.tokens[i]; return p.tokens[5] >= g; };
       const affordable = s.rows.flat().filter(canBuy).sort((x, y) => y - x)[0];
       const affordableRes = p.reserved.filter(canBuy).sort((x, y) => y - x)[0];
-      let action: any = affordable !== undefined ? { kind: "buy", card: affordable, source: "table" } : affordableRes !== undefined ? { kind: "buy", card: affordableRes, source: "reserve" } : null;
+      let action: Parameters<typeof takeTurn>[1] | null = affordable !== undefined ? { kind: "buy", card: affordable, source: "table" } : affordableRes !== undefined ? { kind: "buy", card: affordableRes, source: "reserve" } : null;
       if (!action && p.reserved.length < 3 && s.rows.flat().length) action = { kind: "reserve", source: "table", card: s.rows.flat()[0] };
       if (!action) {
         const avail = [0, 1, 2, 3, 4].filter((g) => s.supply[g] > 0);
@@ -178,7 +178,7 @@ test("random full games conserve tokens and cards and finish", () => {
         if (excess > 0) {
           const returns = [0, 0, 0, 0, 0, 0]; let left = excess;
           for (let i = 0; i < 6 && left > 0; i++) { const take = Math.min(after[i], left); returns[i] = take; left -= take; }
-          r = takeTurn(s, { ...action, returns });
+          if (action.kind === "take" || action.kind === "reserve") r = takeTurn(s, { ...action, returns });
         }
       }
       if ("error" in r) { const p2 = takeTurn(s, { kind: "pass" }); s = "error" in p2 ? skipTurn(s) : p2; }

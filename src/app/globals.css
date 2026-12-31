@@ -70,6 +70,7 @@
   --hotel-night: #211e49;
   --hotel-dusk: #625a99;
   --hotel-paper: #fff5dc;
+  --gem-pearl: #e8e4da; --gem-lapis: #2b5ea7; --gem-jade: #2e9e6b; --gem-garnet: #b03a48; --gem-amethyst: #8a5fc0; --gem-gold: #d9a441;
   --background: #eceef6;
   --foreground: #1d1b3f;
   --card: #f8f9fd;
@@ -136,6 +137,7 @@
 }
 
 .dark {
+  --gem-pearl: #f2eee2; --gem-lapis: #5b8fd6; --gem-jade: #4cc48a; --gem-garnet: #e05a6a; --gem-amethyst: #b08fe0; --gem-gold: #f0c05a;
   --background: #14132a;
   --foreground: #ededf8;
   --card: #1e1d38;
@@ -188,6 +190,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
+    --gem-pearl: #f2eee2; --gem-lapis: #5b8fd6; --gem-jade: #4cc48a; --gem-garnet: #e05a6a; --gem-amethyst: #b08fe0; --gem-gold: #f0c05a;
     color-scheme: dark;
     --background: #14132a;
     --foreground: #ededf8;
