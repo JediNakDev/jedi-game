@@ -27,6 +27,8 @@ date when you change any of them.
 This is a personal project.
 The owner tests on the deployed website so friends and family can play, test and share feedback together.
 Pushing to `main` is part of that testing workflow and triggers the Vercel deployment.
+Nothing here is for sale. Games are built to play with friends and family and to compare how well different AI models build them.
+When a model is being tested, keep its original commits, rate that work first, and put fixes in separate commits.
 
 ### Stack
 
@@ -54,6 +56,10 @@ Convex project.
   Require the signed-in seat and its phone token for private cards and actions.
   Check turn numbers on both actions and timeouts, including after replays.
   Run `npm test` for changes to the game.
+- **Gem Guild** (`gem-guild`) is a gem-merchant engine-building board game. Follow
+  the rules in CONTEXT.md exactly; don't add twists. The name, card list, patrons,
+  wording and look are our own. Never send deck contents or another player's
+  reserved cards to any device. Rules live in `convex/lib/gemGuild.ts`.
 - **Dino Run must replay the same everywhere.** The server recomputes each
   score from the seed and jump ticks, so `convex/lib/dinoRun.ts` can't use
   `Math.random`, `Math.sin` and the like, or anything outside the run.

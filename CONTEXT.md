@@ -8,6 +8,9 @@ project; [AGENTS.md](AGENTS.md) covers rules for coding agents.
 
 This is a personal project, tested on the deployed website with friends and family so everyone can play and share feedback together.
 
+It isn't for sale. It also serves as a test bench for AI models: the same kind of
+game, with well-known rules, makes it easy to judge what a model built.
+
 A shelf of small browser games you play against friends. Each game is a
 "cartridge" on the home page. Players sign in with Google, a username and
 password, or as a guest, then create or join a room.
@@ -401,6 +404,35 @@ their rooms, scheduled turns, history and totals are inaccessible.
   alive votes to banish a player. Most votes wins, ties spare everyone.
   The pack wins at parity, the village wins by removing every wolf, and
   unresolved matches draw after one day per starting player.
+
+## Gem Guild
+
+A gem-merchant engine-building board game for 2–4 players. It plays by the
+familiar rules of the genre, so people who know such games can start at once.
+The name, card list, patrons, wording and look are our own, designed for
+screens: flat color, icons and type instead of illustrations.
+
+- **Devices.** Like Hotel Murder: the host opens `/games/gem-guild/CODE/screen`
+  on a shared screen and each player joins at `/games/gem-guild/CODE` by QR code
+  or room code. The host can play too, on a phone. The screen shows the table.
+  A phone shows that player's gems, bonuses, reserved cards and actions.
+- **Setup.** Five gems (pearl, lapis, jade, garnet, amethyst) and gold, which is
+  wild. Each gem has 4, 5 or 7 tokens with 2, 3 or 4 players; there are 5 gold.
+  Three card levels (40, 30 and 20 cards) show four cards each. Deal one more
+  patron than there are players. The first player is random.
+- **A turn is one action.** Take three different gems; or two of one gem if at
+  least four are left; or reserve a card (from the table or unseen from the top
+  of a deck, three at most) and take a gold if there is one; or buy a card from
+  the table or your reserve.
+- **Limits.** End a turn with ten tokens at most, gold included; return the extra.
+- **Buying.** Each card owned gives a permanent bonus of its gem, taking one off
+  that gem's cost on later cards. Gold covers any gap. Spent tokens go back.
+- **Patrons.** At the end of a turn, one patron whose bonuses you meet visits you
+  for 3 points. If several qualify, you choose. It isn't an action.
+- **End.** At 15 points, finish the round so everyone has had equal turns. Most
+  points wins, then fewest cards bought, then it's shared.
+- **Secrets.** Only the owner's phone sees their reserved cards. Others see how
+  many. No device gets deck contents.
 
 ## Adding a game
 
