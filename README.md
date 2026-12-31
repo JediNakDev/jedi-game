@@ -32,6 +32,8 @@ This is a personal project, tested on the deployed website with friends and fami
   omits the printed setup chart. See the [Thai tutorial playlist](https://www.youtube.com/playlist?app=desktop&list=PLTSYjQBRAScA).
 - **Werewolf.** 4–12 players. Hunt with the pack or protect the village.
   Your phone handles night actions and daytime votes without a narrator.
+- **Gem Guild.** 2–4 players. Collect gems, buy cards and win patrons.
+  First to 15 points, then everyone finishes their round.
 
 Hotel Murder and Werewolf use one shared screen, a QR code and one account per phone. Guest
 accounts work. The host can set the timers before starting.

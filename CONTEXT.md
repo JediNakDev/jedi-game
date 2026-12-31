@@ -29,6 +29,8 @@ The games so far:
 - **Hotel Murder** (slug `hotel-murder`), a social deduction game with one
   shared screen and private actions on 4–12 phones.
 - **Werewolf** (`werewolf`), a village against a hidden pack on 4–12 phones.
+- **Gem Guild** (slug `gem-guild`), a gem-merchant engine-building board game
+  for 2–4 phones and one shared screen. Rules in `convex/lib/gemGuild.ts`.
 
 ## Tech stack
 
