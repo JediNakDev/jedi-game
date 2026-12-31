@@ -1,4 +1,70 @@
-import { expect, test } from "vitest";
+/// <reference types="vite/client" />
+import { convexTest } from "convex-test";
+import type { Auth } from "convex/server";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { api } from "../convex/_generated/api";
+import schema from "../convex/schema";
+
+vi.mock("@convex-dev/auth/server", () => ({
+  getAuthUserId: async (ctx: { auth: Auth }) => (await ctx.auth.getUserIdentity())?.subject ?? null,
+}));
+const modules = import.meta.glob("../convex/**/*.ts");
+const game = api.gemGuild;
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+async function lobby(count = 2) {
+  const t = convexTest(schema, modules);
+  async function account() {
+    const subject = await t.run((ctx) => ctx.db.insert("users", {}));
+    return t.withIdentity({ subject });
+  }
+  const host = await account();
+  const code = await host.mutation(game.create, {});
+  const phones = [];
+  for (let i = 0; i < count; i++) {
+    const client = i === 0 ? host : await account();
+    const key = { code, token: String(i).padStart(32, "0") };
+    await client.mutation(game.join, { ...key, name: "Player " + i });
+    phones.push({ client, key, view: async () => (await client.query(game.get, key))!, act: (turn: number, action: unknown) => client.mutation(game.act, { ...key, turn, action }) });
+  }
+  const screen = async () => (await host.query(game.get, { code }))!;
+  const start = () => host.mutation(game.start, { code });
+  const advance = async (seconds: number) => { await vi.advanceTimersByTimeAsync(seconds * 1000 + 1); await t.finishInProgressScheduledFunctions(); };
+  return { t, account, host, code, phones, screen, start, advance };
+}
+
+test("convex: joining, full room, wrong token and wrong turn", async () => {
+  const { account, host, code, phones, screen, start } = await lobby(4);
+  const extra = await account();
+  await expect(extra.mutation(game.join, { code, token: "a".repeat(32), name: "Extra" })).rejects.toThrow("full");
+  await expect(phones[1].client.mutation(game.act, { ...phones[1].key, token: "x".repeat(32), turn: 1, action: { kind: "pass" } })).rejects.toThrow();
+  await start();
+  const view = await phones[0].view();
+  expect(view.state).not.toHaveProperty("decks");
+  expect(view.state!.deckCounts).toHaveLength(3);
+  expect((await screen()).me).toBeNull();
+  expect(view.me).toEqual({ reserved: [] });
+  await expect(phones[0].act(999, { kind: "pass" })).rejects.toThrow("ended");
+  await expect(phones[1].act(view.turn, { kind: "pass" })).rejects.toThrow("not your turn");
+});
+
+test("convex: timeout skips and history written once when one player remains", async () => {
+  const { host, code, phones, start, advance, t } = await lobby(2);
+  await host.mutation(game.settings, { code, turnLimit: 60 });
+  await start();
+  await advance(61);
+  const view = await phones[0].view();
+  expect(view.turn).toBe(2);
+  // Remove one player via host leave -> one remains -> finish, history once
+  await host.mutation(game.leave, { code, name: "Player 1" });
+  const finished = await phones[0].view();
+  expect(finished.phase).toBe("finished");
+  const rows = await t.run((ctx) => ctx.db.query("gemGuildHistory").collect());
+  expect(rows).toHaveLength(1);
+  const hist = await t.run((ctx) => ctx.db.query("gameHistory").collect());
+  expect(hist).toHaveLength(1);
+});
 import { openTable, takeTurn, priceFor, bonuses, pointsOf, winners, skipTurn, removePlayer, costOf, PATRONS, type TableState } from "../convex/lib/gemGuild";
 
 function rng(seed = 1) { let s = seed; return () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; }

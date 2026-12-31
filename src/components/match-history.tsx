@@ -158,6 +158,10 @@ function MatchCard({ match, index }: { match: Match; index: number }) {
           <p className="text-muted-foreground wrap-anywhere">
             {d.role} · {plural(d.nights, "night")} · Wolf pack · {d.wolves.join(", ")}
           </p>
+        ) : d?.kind === "gemGuildHistory" ? (
+          <p className="text-muted-foreground">
+            {d.points} points · {plural(d.cardCount, "card")} · {plural(d.rounds, "round")}
+          </p>
         ) : d?.kind === "hotelHistory" ? (
           <p className="text-muted-foreground">
             {d.role} in room {d.room} · {plural(d.days, "night")} · {d.murderer} was the murderer.

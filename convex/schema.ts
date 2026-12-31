@@ -76,6 +76,7 @@ export default defineSchema({
       v.literal("hotelHistory"),
       v.literal("werewolfHistory"),
       v.literal("velvetHistory"),
+      v.literal("gemGuildHistory"),
     ),
   }).index("by_slug", ["slug"]),
 
@@ -93,6 +94,7 @@ export default defineSchema({
       v.id("hotelHistory"),
       v.id("werewolfHistory"),
       v.id("velvetHistory"),
+      v.id("gemGuildHistory"),
     ),
   })
     .index("by_user", ["userId"])
@@ -186,6 +188,37 @@ export default defineSchema({
     score: v.number(),
     winners: v.array(v.string()),
   }),
+
+  gemGuildGames: defineTable({
+    code: v.string(),
+    hostId: v.id("users"),
+    phase: v.union(v.literal("waiting"), v.literal("playing"), v.literal("finished")),
+    turnLimit: v.number(),
+    turn: v.number(),
+    deadline: v.optional(v.number()),
+    seats: v.array(v.object({ userId: v.id("users"), token: v.string(), name: v.string() })),
+    state: v.optional(v.object({
+      supply: v.array(v.number()),
+      rows: v.array(v.array(v.number())),
+      decks: v.array(v.array(v.number())),
+      patrons: v.array(v.number()),
+      players: v.array(v.object({
+        tokens: v.array(v.number()), cards: v.array(v.number()), reserved: v.array(v.number()),
+        patrons: v.array(v.number()), turns: v.number(), misses: v.number(),
+      })),
+      current: v.number(), finished: v.boolean(), endAt: v.union(v.number(), v.null()),
+      lastMove: v.string(), rounds: v.number(),
+    })),
+    historyWritten: v.boolean(),
+  }).index("by_code", ["code"]),
+
+  gemGuildHistory: defineTable({
+    gameId: v.id("gemGuildGames"),
+    userId: v.id("users"),
+    points: v.number(),
+    cardCount: v.number(),
+    rounds: v.number(),
+  }).index("by_game", ["gameId"]),
 
   // Shared party room. Older rooms and Hotel Murder use the original players field.
   hotels: defineTable({

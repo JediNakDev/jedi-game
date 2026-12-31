@@ -146,6 +146,10 @@ async function matchDetail(
       const { role, nights, wolves } = (await ctx.db.get(id as Id<"werewolfHistory">))!;
       return { kind: table, role, nights, wolves } as const;
     }
+    case "gemGuildHistory": {
+      const { points, cardCount, rounds } = (await ctx.db.get(id as Id<"gemGuildHistory">))!;
+      return { kind: table, points, cardCount, rounds } as const;
+    }
   }
 }
 
