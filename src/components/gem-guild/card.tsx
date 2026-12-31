@@ -41,6 +41,25 @@ export function GemRow({ counts, square, all, className }: { counts: number[]; s
   );
 }
 
+/**
+ * Each gem's card bonus stacked over its tokens, in six fixed columns, so a
+ * gem always sits in the same place for every player. Gold has no bonus.
+ */
+export function GemStacks({ bonuses, tokens, className }: { bonuses: number[]; tokens: number[]; className?: string }) {
+  return (
+    <span className="grid grid-flow-col grid-cols-6 grid-rows-2 gap-1">
+      {tokens.map((t, g) => [
+        g < bonuses.length ? (
+          <GemCount key={`b${g}`} gem={g} n={bonuses[g]} square className={cn(bonuses[g] === 0 && "opacity-35", className)} />
+        ) : (
+          <span key={`b${g}`} />
+        ),
+        <GemCount key={`t${g}`} gem={g} n={t} className={cn(t === 0 && "opacity-35", className)} />,
+      ])}
+    </span>
+  );
+}
+
 export function cardLabel(id: number) {
   const { name, level, points } = designOf(id);
   const cost = costOf(id).flatMap((n, g) => (n ? [`${n} ${GEMS[g].name}`] : [])).join(", ");

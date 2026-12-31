@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAction } from "../hotel-murder/use-action";
 import { Clock } from "../hotel-murder/game";
-import { CardFace, cardLabel, GemCount, GemRow, LEVELS, PatronFace } from "./card";
+import { CardFace, cardLabel, GemCount, GemStacks, LEVELS, PatronFace } from "./card";
 import { Results, useTableSounds } from "./results";
 import type { Room } from "./app";
 
@@ -65,10 +65,7 @@ export function Screen({ room }: { room: Room }) {
                     <BookmarkCheck aria-hidden className="size-4" /> {p.reservedCount} reserved
                   </span>
                 </span>
-                <span className="flex flex-wrap justify-between gap-x-3 gap-y-1">
-                  <GemRow counts={bonuses(p.cards)} square all />
-                  <GemRow counts={p.tokens} />
-                </span>
+                <GemStacks bonuses={bonuses(p.cards)} tokens={p.tokens} />
               </li>
             ))}
           </ol>

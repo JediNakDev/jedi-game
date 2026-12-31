@@ -9,7 +9,7 @@ import { play } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { useAction } from "../hotel-murder/use-action";
 import { Clock } from "../hotel-murder/game";
-import { CardFace, cardLabel, GemCount, GemRow, GEMS, LEVELS, PatronFace } from "./card";
+import { CardFace, cardLabel, GemCount, GemRow, GemStacks, GEMS, LEVELS, PatronFace } from "./card";
 import { Results, useTableSounds } from "./results";
 import type { Room } from "./app";
 
@@ -94,10 +94,8 @@ function Hand({ room, token }: { room: Room; token: string }) {
           <h2 className="text-lg font-bold wrap-anywhere">{me.name}</h2>
           <span className="text-2xl font-extrabold tabular-nums">{me.points} <span className="text-sm font-semibold">of 15 points</span></span>
         </div>
-        <span className={heading}>Your tokens, {held} of 10</span>
-        <GemRow counts={me.tokens} all className="h-7 min-w-10" />
-        <span className={heading}>Your card bonuses</span>
-        <GemRow counts={mine} square all className="h-7 min-w-10" />
+        <span className={heading}>Card bonuses over tokens, {held} of 10 tokens</span>
+        <GemStacks bonuses={mine} tokens={me.tokens} className="h-7" />
         {reserved.length > 0 && (
           <>
             <span className={heading}>Reserved, only you can see these</span>
@@ -146,8 +144,7 @@ function Hand({ room, token }: { room: Room; token: string }) {
                 <span className="wrap-anywhere">{p.name}{p.left ? " left" : ""}</span>
                 <span className="shrink-0">{p.points} points, {p.reservedCount} reserved</span>
               </span>
-              <GemRow counts={bonuses(p.cards)} square />
-              <GemRow counts={p.tokens} />
+              <GemStacks bonuses={bonuses(p.cards)} tokens={p.tokens} />
             </li>
           ))}
         </ul>
