@@ -1,56 +1,79 @@
-"use client";
 import { useMutation } from "convex/react";
+import { BookmarkCheck, SkipForward } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
-import { bonuses, winners } from "../../../convex/lib/gemGuild";
+import { bonuses } from "../../../convex/lib/gemGuild";
 import { Button } from "@/components/ui/button";
-import { Confetti } from "@/components/confetti";
-import { play } from "@/lib/sound";
+import { cn } from "@/lib/utils";
 import { useAction } from "../hotel-murder/use-action";
-import { CardView, GemIcon, GemPips, PatronView } from "./card";
+import { Clock } from "../hotel-murder/game";
+import { CardFace, cardLabel, GemCount, GemRow, LEVELS, PatronFace } from "./card";
+import { Results, useTableSounds } from "./results";
 import type { Room } from "./app";
 
+/** The shared screen: everything on the table, and no player's reserved cards. */
 export function Screen({ room }: { room: Room }) {
-  const { run, busy, alert } = useAction();
   const skip = useMutation(api.gemGuild.skip);
-  const start = useMutation(api.gemGuild.start);
+  const { run, busy, alert } = useAction();
+  useTableSounds(room);
   const s = room.state!;
-  const win = s.finished ? winners({ ...s, decks: s.deckCounts.map((n) => Array(n).fill(0)), players: s.players.map((p) => ({ ...p, reserved: Array(p.reservedCount).fill(0) })) }) : [];
+  if (s.finished) return <Results room={room} host />;
   return (
-    <div className="relative grid gap-4">
-      {s.finished && <Confetti />}
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-2xl font-extrabold sm:text-3xl">{s.finished ? "Game over" : `Turn: ${s.players[s.current]?.name ?? ""}`}</h2>
-        <span className="text-muted-foreground">{s.lastMove}</span>
-        {room.isHost && !s.finished && <Button variant="outline" className="h-10 min-h-10" disabled={busy} onClick={() => run(() => skip({ code: room.code }))}>Skip turn</Button>}
-        {room.isHost && s.finished && <Button className="h-10 min-h-10" disabled={busy} onClick={() => run(async () => { await start({ code: room.code }); play("start"); })}>Play again</Button>}
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <h2 key={room.turn} className="anim-rise text-3xl font-extrabold tracking-tight wrap-anywhere">{s.players[s.current].name}’s turn</h2>
+        {room.deadline && <span className="text-2xl"><Clock key={room.turn} deadline={room.deadline} /></span>}
+        <p role="status" className="min-w-0 flex-1 text-lg text-muted-foreground">
+          {s.endAt !== null ? "Last round! " : ""}
+          {s.lastMove && `${s.lastMove}.`}
+        </p>
+        <Button variant="ghost" className="h-10" disabled={busy} onClick={() => run(() => skip({ code: room.code, turn: room.turn }))}>
+          <SkipForward /> Skip turn
+        </Button>
       </div>
       {alert}
-      <section className="grid gap-2">
-        <h3 className="font-bold">Patrons</h3>
-        <div className="flex flex-wrap gap-2">{s.patrons.map((p) => <PatronView key={p} patron={p} />)}</div>
-      </section>
-      <section className="grid gap-3">
-        <h3 className="font-bold">Supply</h3>
-        <div className="flex flex-wrap gap-3">{s.supply.map((n, g) => <span key={g} className="inline-flex min-h-10 items-center gap-1 font-bold"><GemIcon gem={g} className="size-6" />{n}</span>)}</div>
-      </section>
-      {s.rows.map((row, i) => (
-        <section key={i} className="grid gap-2">
-          <h3 className="font-bold">Level {i + 1} · deck {s.deckCounts[i]}</h3>
-          <div className="flex flex-wrap gap-2">{row.map((id) => <CardView key={id} id={id} />)}</div>
-        </section>
-      ))}
-      <section className="grid gap-2">
-        <h3 className="font-bold">Players</h3>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {s.players.map((p, i) => (
-            <div key={i} className={`rounded-xl border bg-card p-3 ${i === s.current && !s.finished ? "ring-2 ring-primary" : ""}`}>
-              <p className="font-bold">{p.name} · {p.points} pts · {p.cards.length} cards · {p.reservedCount} reserved {win.includes(i) ? "· Winner" : ""}</p>
-              <GemPips counts={p.tokens} />
-              <p className="text-sm text-muted-foreground">Bonuses: <GemPips counts={bonuses(p.cards)} className="size-3.5" /></p>
-            </div>
+      <div className="grid items-start gap-5 lg:grid-cols-[3fr_2fr]">
+        <div className="grid gap-2">
+          {[2, 1, 0].map((level) => (
+            <ul key={level} aria-label={`Level ${level + 1} cards`} className="grid grid-cols-[3rem_repeat(4,1fr)] gap-2">
+              <li className="grid place-content-center rounded-lg bg-primary text-center text-primary-foreground">
+                <span className="text-xl font-extrabold">{LEVELS[level]}</span>
+                <span className="text-sm tabular-nums">{s.deckCounts[level]}<span className="sr-only"> left in the deck</span></span>
+              </li>
+              {s.rows[level].map((id) => (
+                <li key={id} className="anim-flip">
+                  <span className="sr-only">{cardLabel(id)}</span>
+                  <span aria-hidden><CardFace id={id} showName className="h-32" /></span>
+                </li>
+              ))}
+            </ul>
           ))}
         </div>
-      </section>
+        <div className="grid gap-3">
+          <div aria-label="Tokens left" className="grid grid-cols-6 gap-2">
+            {s.supply.map((n, g) => <GemCount key={g} gem={g} n={n} className={cn("h-11 text-xl", n === 0 && "opacity-35")} />)}
+          </div>
+          <ul aria-label="Patrons" className="grid grid-cols-3 gap-2">
+            {s.patrons.map((p) => <li key={p}><PatronFace patron={p} /></li>)}
+          </ul>
+          <ol className="grid gap-2">
+            {s.players.map((p, i) => (
+              <li key={i} className={cn("grid gap-1 rounded-xl bg-card px-3 py-1.5 inset-ring inset-ring-border", i === s.current && "outline-3 outline-ring", p.left && "opacity-50")}>
+                <span className="flex items-center gap-2">
+                  <span className="text-2xl leading-none font-extrabold tabular-nums">{p.points}</span>
+                  <span className="min-w-0 flex-1 truncate font-bold">{p.name}{p.left ? " left" : ""}</span>
+                  <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+                    <BookmarkCheck aria-hidden className="size-4" /> {p.reservedCount} reserved
+                  </span>
+                </span>
+                <span className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+                  <GemRow counts={bonuses(p.cards)} square all />
+                  <GemRow counts={p.tokens} />
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
     </div>
   );
 }

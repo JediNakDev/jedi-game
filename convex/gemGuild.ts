@@ -48,13 +48,13 @@ async function finish(ctx: MutationCtx, game: Game, state: TableState) {
     await recordResult(ctx, catalog, detail, game.seats[i].userId, result);
   }
 }
-async function afterSkip(ctx: MutationCtx, game: Game, state: TableState) {
+/** Saves a new table and moves to the next turn, or ends the game. */
+async function commit(ctx: MutationCtx, game: Game, state: TableState, seat: number) {
   const turn = game.turn + 1;
-  if (state.players.length <= 1 || state.players.every((p) => p.misses >= 2)) {
-    await finish(ctx, game, state); return;
-  }
+  state.lastMove = `${game.seats[seat].name} ${state.lastMove}`;
   await ctx.db.patch(game._id, { state, turn, deadline: undefined });
-  await schedule(ctx, { ...game, turn }, turn);
+  if (state.finished) await finish(ctx, game, state);
+  else await schedule(ctx, game, turn);
 }
 
 export const create = mutation({
@@ -86,10 +86,10 @@ export const get = query({
       state: state ? {
         supply: state.supply, rows: state.rows, patrons: state.patrons,
         deckCounts: state.decks.map((d) => d.length), current: state.current,
-        finished: state.finished, endAt: state.endAt, lastMove: state.lastMove, rounds: state.rounds,
+        winners: state.finished ? winners(state) : [], finished: state.finished, endAt: state.endAt, lastMove: state.lastMove, rounds: state.rounds,
         players: state.players.map((p, i) => ({
           name: game.seats[i]?.name ?? "", tokens: p.tokens, cards: p.cards, patrons: p.patrons,
-          turns: p.turns, misses: p.misses, reservedCount: p.reserved.length,
+          left: p.left ?? false, reservedCount: p.reserved.length,
           points: pointsOf(p),
         })),
       } : null,
@@ -121,11 +121,13 @@ export const leave = mutation({
     if (idx < 0 || (game.seats[idx].userId !== id && game.hostId !== id)) throw new ConvexError("Only the host can remove a player.");
     const seats = game.seats.filter((_, i) => i !== idx);
     if (game.phase === "waiting") { await ctx.db.patch(game._id, { seats }); return; }
-    if (!game.state) throw new ConvexError("The game has already started.");
+    if (game.phase !== "playing" || !game.state) throw new ConvexError("The game is over.");
+    const { current } = game.state;
     const result = removePlayer(game.state, idx);
     if ("error" in result) throw new ConvexError(result.error);
-    if (result.players.length <= 1) { await ctx.db.patch(game._id, { seats }); await finish(ctx, game, result); return; }
-    await ctx.db.patch(game._id, { seats, state: result });
+    if (result.finished || idx === current) return await commit(ctx, game, result, idx);
+    // Someone else is mid-turn: their turn number and clock carry on.
+    await ctx.db.patch(game._id, { state: { ...result, lastMove: `${name} ${result.lastMove}` } });
   },
 });
 
@@ -139,15 +141,30 @@ export const settings = mutation({
   },
 });
 
+/** Seats whose players didn't leave during the last game. */
+const stillIn = (game: Game) => game.seats.filter((_, i) => !game.state?.players[i]?.left);
+
+/** After a game, opens the room again so people can join or leave. */
+export const reopen = mutation({
+  args: { code: v.string() },
+  handler: async (ctx, { code }) => {
+    const { game } = await access(ctx, code, true);
+    if (game.phase !== "finished") throw new ConvexError("Finish this game first.");
+    await ctx.db.patch(game._id, { phase: "waiting", seats: stillIn(game), state: undefined });
+  },
+});
+
 export const start = mutation({
   args: { code: v.string() },
   handler: async (ctx, { code }) => {
     const { game } = await access(ctx, code, true);
     if (game.phase === "playing") throw new ConvexError("The game has already started.");
     if (game.seats.length < 2 || game.seats.length > 4) throw new ConvexError("Check in 2 to 4 players.");
-    const state = openTable(game.seats.length, Math.floor(Math.random() * game.seats.length), Math.random);
+    const seats = stillIn(game);
+    if (seats.length < 2) throw new ConvexError("Go back to the lobby so someone else can join.");
+    const state = openTable(seats.length, Math.floor(Math.random() * seats.length), Math.random);
     const turn = game.turn + 1;
-    await ctx.db.patch(game._id, { phase: "playing", state, turn, deadline: undefined, historyWritten: false });
+    await ctx.db.patch(game._id, { phase: "playing", seats, state, turn, deadline: undefined, historyWritten: false });
     await schedule(ctx, { ...game, turn }, turn);
   },
 });
@@ -163,19 +180,17 @@ export const act = mutation({
     if (game.state.current !== seatOf(game, id, token)) throw new ConvexError("It is not your turn.");
     const result = takeTurn(game.state, action as Action);
     if ("error" in result) throw new ConvexError(result.error);
-    const nextTurn = game.turn + 1;
-    if (result.finished) { await ctx.db.patch(game._id, { state: result, turn: nextTurn, deadline: undefined }); await finish(ctx, game, result); return; }
-    await ctx.db.patch(game._id, { state: result, turn: nextTurn, deadline: undefined });
-    await schedule(ctx, { ...game, turn: nextTurn }, nextTurn);
+    await commit(ctx, game, result, game.state.current);
   },
 });
 
 export const skip = mutation({
-  args: { code: v.string() },
-  handler: async (ctx, { code }) => {
+  args: { code: v.string(), turn: v.number() },
+  handler: async (ctx, { code, turn }) => {
     const { game } = await access(ctx, code, true);
+    if (turn !== game.turn) throw new ConvexError("That turn has ended.");
     if (game.phase !== "playing" || !game.state) throw new ConvexError("The game is not playing.");
-    await afterSkip(ctx, game, skipTurn(game.state));
+    await commit(ctx, game, skipTurn(game.state), game.state.current);
   },
 });
 
@@ -184,6 +199,6 @@ export const timeUp = internalMutation({
   handler: async (ctx, { gameId, turn }) => {
     const game = await ctx.db.get(gameId);
     if (!game || game.phase !== "playing" || !game.state || game.turn !== turn || !game.deadline || Date.now() < game.deadline) return;
-    await afterSkip(ctx, game, skipTurn(game.state));
+    await commit(ctx, game, skipTurn(game.state), game.state.current);
   },
 });

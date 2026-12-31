@@ -54,7 +54,7 @@ export function bonuses(cards: number[]): number[] {
 export function pointsOf(p: { cards: number[]; patrons: number[] }): number {
   return p.cards.reduce((s, id) => s + designOf(id).points, 0) + 3 * p.patrons.length;
 }
-export type PlayerState = { tokens: number[]; cards: number[]; reserved: number[]; patrons: number[]; turns: number; misses: number };
+export type PlayerState = { tokens: number[]; cards: number[]; reserved: number[]; patrons: number[]; turns: number; misses: number; left?: boolean };
 export type TableState = {
   supply: number[]; rows: number[][]; decks: number[][]; patrons: number[];
   players: PlayerState[]; current: number; finished: boolean; endAt: number | null;
@@ -95,15 +95,16 @@ export function openTable(playerCount: number, firstSeat: number, random: () => 
   };
 }
 export function winners(state: TableState): number[] {
-  const pts = state.players.map(pointsOf);
+  const pts = state.players.map((p) => p.left ? -1 : pointsOf(p));
   const max = Math.max(...pts);
   const cand = state.players.map((_, i) => i).filter((i) => pts[i] === max);
   const fewest = Math.min(...cand.map((i) => state.players[i].cards.length));
   return cand.filter((i) => state.players[i].cards.length === fewest);
 }
-function qualifying(state: TableState, seat: number): number[] {
-  const b = bonuses(state.players[seat].cards);
-  return state.patrons.filter((p) => PATRONS[p].need.every((n, i) => b[i] >= n));
+/** Patrons still on the table whose needs these cards meet. */
+export function qualifying(patrons: number[], cards: number[]): number[] {
+  const b = bonuses(cards);
+  return patrons.filter((p) => PATRONS[p].need.every((n, i) => b[i] >= n));
 }
 function canAfford(tokens: number[], cost: number[]): boolean {
   let goldNeed = 0;
@@ -125,6 +126,20 @@ function anyActionPossible(state: TableState, seat: number): boolean {
   if (p.reserved.some((id) => canAfford(p.tokens, priceFor(id, b)))) return true;
   return false;
 }
+/** The next card takes the same place, so the rest of the row stays put. */
+function dealOver(state: TableState, row: number, card: number) {
+  state.rows[row].splice(state.rows[row].indexOf(card), 1, ...state.decks[row].splice(0, 1));
+}
+/** Passes play on, or ends the game once everyone still in has had as many turns as whoever reached 15. */
+function advance(state: TableState) {
+  const active = state.players.filter((p) => !p.left);
+  state.rounds = Math.max(...active.map((p) => p.turns));
+  if (active.length < 2 || (state.endAt !== null && active.every((p) => p.turns >= state.endAt!)) || active.every((p) => p.misses >= 2)) {
+    state.finished = true;
+    return;
+  }
+  do state.current = (state.current + 1) % state.players.length; while (state.players[state.current].left);
+}
 export function takeTurn(state: TableState, action: Action): Result {
   if (state.finished) return err("The game is finished.");
   if (!action || typeof action !== "object" || typeof (action as Record<string, unknown>).kind !== "string") return err("Choose an action.");
@@ -137,8 +152,8 @@ export function takeTurn(state: TableState, action: Action): Result {
     if (!Array.isArray(returns) || returns.length !== 6 || returns.some((n) => !isInt(n) || n < 0)) return err("Returns must be six whole numbers.");
     const after = np.tokens.map((n, i) => n + gains[i] - returns[i]);
     if (after.some((n) => n < 0)) return err("You cannot return tokens you do not hold.");
-    if (after.reduce((a, b) => a + b, 0) > 10) return err("Return tokens so you hold at most ten.");
-    if (np.tokens.reduce((a, b) => a + b, 0) + gains.reduce((a, b) => a + b, 0) <= 10 && returns.some((n) => n > 0)) return err("You do not need to return tokens.");
+    const extra = Math.max(0, np.tokens.reduce((a, b) => a + b, 0) + gains.reduce((a, b) => a + b, 0) - 10);
+    if (returns.reduce((a, b) => a + b, 0) !== extra) return err(extra ? `Return exactly ${extra} to hold ten tokens.` : "You do not need to return tokens.");
     for (let i = 0; i < 6; i++) next.supply[i] += returns[i];
     np.tokens = after; return null;
   };
@@ -146,12 +161,11 @@ export function takeTurn(state: TableState, action: Action): Result {
     if (!Array.isArray(action.gems) || action.gems.length === 0 || action.gems.some((g) => !isInt(g) || g < 0 || g > 4)) return err("Pick gems 0 to 4.");
     const distinct = [...new Set(action.gems)];
     const available = next.supply.slice(0, 5).filter((n) => n > 0).length;
-    if (distinct.length === 1 && action.gems.length === 2) {
+    if (action.gems.length === 2 && distinct.length === 1) {
       if (next.supply[action.gems[0]] < 4) return err("Take two of a gem only when at least four are left.");
-    } else if (distinct.length === 1 && available >= 3) return err("Take three different gems, or two of one gem.");
-    else if (distinct.length > 3) return err("Take at most three different gems.");
-    else if (distinct.length < 3 && available >= 3) return err("Take three different gems.");
-    else if (distinct.length === 3 && available < 3) return err("Not enough gem colours left.");
+    } else if (distinct.length !== action.gems.length || distinct.length !== Math.min(3, available)) {
+      return err(available >= 3 ? "Take three different gems, or two of one gem." : "Take one of each gem that is left.");
+    }
     if (action.gems.some((g) => next.supply[g] <= 0)) return err("That gem is out of supply.");
     const gains = [0, 0, 0, 0, 0, 0];
     for (const g of action.gems) { next.supply[g]--; gains[g]++; }
@@ -166,8 +180,7 @@ export function takeTurn(state: TableState, action: Action): Result {
     if (action.source === "table") {
       const li = next.rows.findIndex((r) => r.includes(action.card));
       if (li < 0) return err("That card is not on the table.");
-      next.rows[li] = next.rows[li].filter((id) => id !== action.card);
-      if (next.decks[li].length) next.rows[li].push(next.decks[li].shift()!);
+      dealOver(next, li, action.card);
     } else {
       if (!np.reserved.includes(action.card)) return err("That card is not in your reserve.");
       np.reserved = np.reserved.filter((id) => id !== action.card);
@@ -184,8 +197,7 @@ export function takeTurn(state: TableState, action: Action): Result {
       if (!isInt(action.card) || action.card < 0 || action.card >= 90) return err("Choose a card.");
       const li = next.rows.findIndex((r) => r.includes(action.card));
       if (li < 0) return err("That card is not on the table.");
-      next.rows[li] = next.rows[li].filter((id) => id !== action.card);
-      if (next.decks[li].length) next.rows[li].push(next.decks[li].shift()!);
+      dealOver(next, li, action.card);
       np.reserved.push(action.card);
       move = `reserved ${designOf(action.card).name}`;
     } else if (action.source === "deck") {
@@ -201,7 +213,7 @@ export function takeTurn(state: TableState, action: Action): Result {
     move = "passed";
   } else return err("Choose an action.");
   // Patron
-  const qual = qualifying(next, seat);
+  const qual = qualifying(next.patrons, np.cards);
   const patron: unknown = (action as Record<string, unknown>).patron;
   if (qual.length === 0) {
     if (patron !== undefined) return err("No patron qualifies.");
@@ -215,27 +227,31 @@ export function takeTurn(state: TableState, action: Action): Result {
   np.turns++; np.misses = 0;
   next.lastMove = move;
   if (next.endAt === null && pointsOf(np) >= 15) next.endAt = np.turns;
-  if (next.endAt !== null && next.players.every((pl) => pl.turns >= next.endAt!)) {
-    next.finished = true; next.rounds = Math.max(...next.players.map((pl) => pl.turns));
-  } else {
-    next.current = (seat + 1) % next.players.length;
-  }
+  advance(next);
   return next;
 }
+/** A missed turn still counts as one, so the last round can end. */
 export function skipTurn(state: TableState): TableState {
   const next: TableState = JSON.parse(JSON.stringify(state));
   if (next.finished) return next;
+  next.players[next.current].turns++;
   next.players[next.current].misses++;
-  next.current = (next.current + 1) % next.players.length;
-  next.lastMove = "turn skipped";
+  next.lastMove = "missed a turn";
+  advance(next);
   return next;
 }
+/** Takes a player out for good. Their seat stays, their tokens go back and their turns are passed over. */
 export function removePlayer(state: TableState, seat: number): Result {
-  if (!isInt(seat) || seat < 0 || seat >= state.players.length) return err("No such player.");
-  if (state.players.length <= 1) return err("Cannot remove the last player.");
+  if (state.finished) return err("The game is finished.");
+  if (!isInt(seat) || !state.players[seat] || state.players[seat].left) return err("No such player.");
   const next: TableState = JSON.parse(JSON.stringify(state));
-  next.players.splice(seat, 1);
-  if (seat < next.current) next.current--;
-  else if (seat === next.current) next.current = next.current % next.players.length;
+  const p = next.players[seat];
+  p.left = true;
+  p.tokens.forEach((n, g) => { next.supply[g] += n; });
+  p.tokens = [0, 0, 0, 0, 0, 0];
+  next.lastMove = "left the game";
+  const active = next.players.filter((x) => !x.left);
+  const roundOver = next.endAt !== null && active.every((x) => x.turns >= next.endAt!);
+  if (seat === next.current || active.length < 2 || roundOver) advance(next);
   return next;
 }

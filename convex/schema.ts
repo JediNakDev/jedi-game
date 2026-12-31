@@ -205,6 +205,7 @@ export default defineSchema({
       players: v.array(v.object({
         tokens: v.array(v.number()), cards: v.array(v.number()), reserved: v.array(v.number()),
         patrons: v.array(v.number()), turns: v.number(), misses: v.number(),
+        left: v.optional(v.boolean()),
       })),
       current: v.number(), finished: v.boolean(), endAt: v.union(v.number(), v.null()),
       lastMove: v.string(), rounds: v.number(),

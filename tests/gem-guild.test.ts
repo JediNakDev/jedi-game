@@ -35,7 +35,7 @@ async function lobby(count = 2) {
 }
 
 test("convex: joining, full room, wrong token and wrong turn", async () => {
-  const { account, host, code, phones, screen, start } = await lobby(4);
+  const { account, code, phones, screen, start } = await lobby(4);
   const extra = await account();
   await expect(extra.mutation(game.join, { code, token: "a".repeat(32), name: "Extra" })).rejects.toThrow("full");
   await expect(phones[1].client.mutation(game.act, { ...phones[1].key, token: "x".repeat(32), turn: 1, action: { kind: "pass" } })).rejects.toThrow();
@@ -61,11 +61,11 @@ test("convex: timeout skips and history written once when one player remains", a
   const finished = await phones[0].view();
   expect(finished.phase).toBe("finished");
   const rows = await t.run((ctx) => ctx.db.query("gemGuildHistory").collect());
-  expect(rows).toHaveLength(1);
+  expect(rows).toHaveLength(2);
   const hist = await t.run((ctx) => ctx.db.query("gameHistory").collect());
-  expect(hist).toHaveLength(1);
+  expect(hist.map((h) => h.result).sort()).toEqual(["loss", "win"]);
 });
-import { openTable, takeTurn, priceFor, bonuses, pointsOf, winners, skipTurn, removePlayer, costOf, PATRONS, type TableState } from "../convex/lib/gemGuild";
+import { openTable, takeTurn, priceFor, bonuses, pointsOf, winners, skipTurn, removePlayer, costOf, designOf, qualifying, type Action, type TableState } from "../convex/lib/gemGuild";
 
 function rng(seed = 1) { let s = seed; return () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; }
 function ok(r: unknown): TableState { expect(r).not.toHaveProperty("error"); return r as TableState; }
@@ -144,54 +144,65 @@ test("patron auto, choice, pass only when stuck, skip and remove", () => {
   expect(ok(takeTurn(stuck, { kind: "pass" }))).toBeTruthy();
   err(takeTurn(s, { kind: "pass" }));
   expect(skipTurn(s).current).toBe(1);
-  expect(ok(removePlayer(s, 0)).players).toHaveLength(1);
+  expect(ok(removePlayer(s, 0))).toMatchObject({ finished: true });
   err(removePlayer(s, 9));
 });
 
-test("random full games conserve tokens and cards and finish", () => {
-  for (let seed = 1; seed <= 20; seed++) {
-    let s: TableState;
-    // Full deterministic-ish loop with returns handling
-    s = openTable(2 + (seed % 3), seed % 2, rng(seed * 13 + 3));
-    let guard = 0;
-    while (!s.finished && guard++ < 10000) {
-      const seat = s.current; const p = s.players[seat]; const b = bonuses(p.cards);
-      const canBuy = (id: number) => { const c = priceFor(id, b); let g = 0; for (let i = 0; i < 5; i++) if (p.tokens[i] < c[i]) g += c[i] - p.tokens[i]; return p.tokens[5] >= g; };
-      const affordable = s.rows.flat().filter(canBuy).sort((x, y) => y - x)[0];
-      const affordableRes = p.reserved.filter(canBuy).sort((x, y) => y - x)[0];
-      let action: Parameters<typeof takeTurn>[1] | null = affordable !== undefined ? { kind: "buy", card: affordable, source: "table" } : affordableRes !== undefined ? { kind: "buy", card: affordableRes, source: "reserve" } : null;
-      if (!action && p.reserved.length < 3 && s.rows.flat().length) action = { kind: "reserve", source: "table", card: s.rows.flat()[0] };
-      if (!action) {
-        const avail = [0, 1, 2, 3, 4].filter((g) => s.supply[g] > 0);
-        if (avail.length >= 3) action = { kind: "take", gems: avail.slice(0, 3) };
-        else if (avail.length) action = { kind: "take", gems: avail.slice(0, 1) };
-        else action = { kind: "pass" };
-      }
-      let r = takeTurn(s, action);
-      if ("error" in r) { for (const pi of s.patrons) { const t = takeTurn(s, { ...action, patron: pi }); if (!("error" in t)) { r = t; break; } } }
-      if ("error" in r) {
-        // add returns: return all but 10
-        const gains = action.kind === "take" ? action.gems.reduce((a: number[], g: number) => { a[g]++; return a; }, [0, 0, 0, 0, 0, 0]) : [0, 0, 0, 0, 0, 0];
-        if (action.kind === "reserve" && s.supply[5] > 0) gains[5]++;
-        const after = p.tokens.map((n, i) => n + gains[i]);
-        const excess = after.reduce((a, b) => a + b, 0) - 10;
-        if (excess > 0) {
-          const returns = [0, 0, 0, 0, 0, 0]; let left = excess;
-          for (let i = 0; i < 6 && left > 0; i++) { const take = Math.min(after[i], left); returns[i] = take; left -= take; }
-          if (action.kind === "take" || action.kind === "reserve") r = takeTurn(s, { ...action, returns });
-        }
-      }
-      if ("error" in r) { const p2 = takeTurn(s, { kind: "pass" }); s = "error" in p2 ? skipTurn(s) : p2; }
-      else s = r;
-      const total = s.supply.reduce((a, b) => a + b, 0) + s.players.reduce((a, pl) => a + pl.tokens.reduce((x, y) => x + y, 0), 0);
-      const per = s.players.length === 2 ? 4 : s.players.length === 3 ? 5 : 7;
-      expect(total).toBe(per * 5 + 5);
-      const allCards = [...s.rows.flat(), ...s.decks.flat(), ...s.players.flatMap((pl) => [...pl.cards, ...pl.reserved])];
-      expect(new Set(allCards).size).toBe(90);
-      expect(allCards).toHaveLength(90);
+/** Buys the best card it can, else works towards the closest one, returning what it needs least. */
+function botTurn(s: TableState, random: () => number): Action {
+  const p = s.players[s.current];
+  const owned = bonuses(p.cards);
+  const short = (id: number) => priceFor(id, owned).slice(0, 5).reduce((n, c, g) => n + Math.max(0, c - p.tokens[g]), 0) - p.tokens[5];
+  const worth = (id: number) => short(id) - designOf(id).points * 0.8;
+  const open = [...p.reserved, ...s.rows.flat()].sort((a, b) => worth(a) - worth(b));
+  const withPatron = (a: Action): Action => {
+    const met = qualifying(s.patrons, a.kind === "buy" ? [...p.cards, a.card] : p.cards);
+    return met.length > 1 ? { ...a, patron: met[0] } : a;
+  };
+  const buy = open.filter((id) => short(id) <= 0).sort((a, b) => designOf(b).points - designOf(a).points)[0];
+  if (buy !== undefined) return withPatron({ kind: "buy", card: buy, source: p.reserved.includes(buy) ? "reserve" : "table" });
+  const need = priceFor(open[0], owned).map((c, g) => c - p.tokens[g]);
+  const returnsFor = (gains: number[]) => {
+    const after = p.tokens.map((n, g) => n + gains[g]);
+    const returns = [0, 0, 0, 0, 0, 0];
+    while (after.reduce((a, b) => a + b, 0) > 10) {
+      const g = [0, 1, 2, 3, 4, 5].filter((x) => after[x] > 0).sort((x, y) => need[x] - need[y])[0];
+      after[g]--; need[g]++; returns[g]++;
     }
-    expect(s.finished).toBe(true);
-    expect(winners(s).length).toBeGreaterThan(0);
-    expect(pointsOf(s.players[winners(s)[0]])).toBeGreaterThanOrEqual(15);
+    return returns;
+  };
+  const left = [0, 1, 2, 3, 4].filter((g) => s.supply[g] > 0).sort((a, b) => need[b] - need[a]);
+  if (left.length === 0 || (p.reserved.length < 3 && random() < 0.12)) {
+    if (p.reserved.length >= 3) return withPatron({ kind: "pass" });
+    const returns = returnsFor([0, 0, 0, 0, 0, s.supply[5] > 0 ? 1 : 0]);
+    const card = open.find((id) => !p.reserved.includes(id))!;
+    return withPatron({ kind: "reserve", source: "table", card, returns });
+  }
+  const gems = left.slice(0, 3);
+  return withPatron({ kind: "take", gems, returns: returnsFor([0, 1, 2, 3, 4, 5].map((g) => (gems.includes(g) ? 1 : 0))) });
+}
+
+test("random full games conserve tokens and cards and finish", () => {
+  for (const seats of [2, 3, 4]) {
+    const rounds = [];
+    for (let seed = 1; seed <= 50; seed++) {
+      const random = rng(seed * 7919 + seats);
+      let s = openTable(seats, seed % seats, random);
+      while (!s.finished) {
+        s = ok(takeTurn(s, botTurn(s, random)));
+        const per = { 2: 4, 3: 5, 4: 7 }[seats]!;
+        expect(s.supply.map((n, g) => n + s.players.reduce((a, p) => a + p.tokens[g], 0))).toEqual([per, per, per, per, per, 5]);
+        expect(Math.min(...s.supply)).toBeGreaterThanOrEqual(0);
+        const cards = [...s.rows.flat(), ...s.decks.flat(), ...s.players.flatMap((p) => [...p.cards, ...p.reserved])];
+        expect(cards).toHaveLength(90);
+        expect(new Set(cards).size).toBe(90);
+        expect(s.rounds).toBeLessThan(120);
+      }
+      expect(new Set(s.players.map((p) => p.turns)).size).toBe(1);
+      expect(pointsOf(s.players[winners(s)[0]])).toBeGreaterThanOrEqual(15);
+      rounds.push(s.rounds);
+    }
+    rounds.sort((a, b) => a - b);
+    if (process.env.BALANCE) console.log(seats, "players:", rounds[0], rounds[25], rounds[49], "rounds");
   }
 });

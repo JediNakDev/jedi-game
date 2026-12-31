@@ -82,6 +82,6 @@ function RoomView({ code, screen }: { code: string; screen: boolean }) {
     </div>
   );
   if (room.phase === "waiting") return <Waiting room={room} token={token} url={`${window.location.origin}/games/gem-guild/${code}`} exit={() => go()} />;
-  if (screen || !token) return <Screen room={room} />;
-  return <Phone room={room} token={token} />;
+  if (screen) return <Screen room={room} />;
+  return <Phone room={room} token={token!} />;
 }

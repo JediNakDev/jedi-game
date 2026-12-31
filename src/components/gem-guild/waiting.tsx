@@ -1,4 +1,3 @@
-"use client";
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { KeyRound, Timer, X } from "lucide-react";

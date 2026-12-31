@@ -1,72 +1,88 @@
-"use client";
-import { Circle, Gem, Leaf, Moon, Shell, Coins, type LucideIcon } from "lucide-react";
-import { bonusOf, bonuses, costOf, designOf, priceFor, type Action } from "../../../convex/lib/gemGuild";
+import { Circle, Coins, Gem, Leaf, Moon, Shell, UserRound, type LucideIcon } from "lucide-react";
+import { bonusOf, costOf, designOf, PATRONS } from "../../../convex/lib/gemGuild";
+import { cn } from "@/lib/utils";
 
-export const GEM_META: { name: string; var: string; Icon: LucideIcon }[] = [
-  { name: "Pearl", var: "--gem-pearl", Icon: Shell },
-  { name: "Lapis", var: "--gem-lapis", Icon: Circle },
-  { name: "Jade", var: "--gem-jade", Icon: Leaf },
-  { name: "Garnet", var: "--gem-garnet", Icon: Gem },
-  { name: "Amethyst", var: "--gem-amethyst", Icon: Moon },
-  { name: "Gold", var: "--gem-gold", Icon: Coins },
+const dark = "var(--gem-ink-dark)";
+const light = "var(--gem-ink-light)";
+export const GEMS: { name: string; fill: string; ink: string; Icon: LucideIcon }[] = [
+  { name: "Pearl", fill: "var(--gem-pearl)", ink: dark, Icon: Shell },
+  { name: "Lapis", fill: "var(--gem-lapis)", ink: light, Icon: Circle },
+  { name: "Jade", fill: "var(--gem-jade)", ink: light, Icon: Leaf },
+  { name: "Garnet", fill: "var(--gem-garnet)", ink: light, Icon: Gem },
+  { name: "Amethyst", fill: "var(--gem-amethyst)", ink: light, Icon: Moon },
+  { name: "Gold", fill: "var(--gem-gold)", ink: dark, Icon: Coins },
 ];
 
-export function GemIcon({ gem, className }: { gem: number; className?: string }) {
-  const m = GEM_META[gem];
-  return <m.Icon className={className} style={{ color: `var(${m.var})` }} aria-label={m.name} />;
-}
-
-export function GemPips({ counts, className = "size-4" }: { counts: number[]; className?: string }) {
+/** A number on its gem's color. Tokens are round and bonuses square, so they can't be mixed up. */
+export function GemCount({ gem, n, square, className }: { gem: number; n: number; square?: boolean; className?: string }) {
+  const { name, fill, ink, Icon } = GEMS[gem];
   return (
-    <span className="inline-flex flex-wrap items-center gap-1">
-      {counts.map((n, g) => n > 0 ? (
-        <span key={g} className="inline-flex items-center gap-0.5 font-bold tabular-nums">
-          <GemIcon gem={g} className={className} />{n}
-        </span>
-      ) : null)}
+    <span
+      className={cn(
+        "inline-flex items-center justify-center gap-0.5 px-1.5 py-0.5 text-sm leading-none font-extrabold tabular-nums inset-ring inset-ring-black/15",
+        square ? "rounded-md" : "rounded-full",
+        className,
+      )}
+      style={{ background: fill, color: ink }}
+    >
+      <Icon aria-hidden className="size-[1em] shrink-0" strokeWidth={2.75} />
+      <span className="sr-only">{name} </span>
+      {n}
     </span>
   );
 }
 
-export function CardView({ id, myBonuses, onClick, selected, small }: { id: number; myBonuses?: number[]; onClick?: () => void; selected?: boolean; small?: boolean }) {
-  const d = designOf(id);
-  const price = myBonuses ? priceFor(id, myBonuses) : costOf(id);
-  const Tag = onClick ? "button" : "div";
+/** One count per gem, leaving out the zeros unless `all` is set. */
+export function GemRow({ counts, square, all, className }: { counts: number[]; square?: boolean; all?: boolean; className?: string }) {
   return (
-    <Tag onClick={onClick} aria-label={`${d.name}, level ${d.level}, ${d.points} points, bonus ${GEM_META[bonusOf(id)].name}`}
-      className={`flex ${small ? "min-h-24 w-24" : "min-h-28 w-28 sm:w-32"} flex-col gap-1 rounded-xl border-2 bg-card p-2 text-left shadow-sm ${selected ? "border-primary ring-2 ring-primary" : "border-border"} ${onClick ? "min-h-10 cursor-pointer" : ""}`}>
-      <span className="flex items-center justify-between gap-1">
-        <span className="text-xs font-bold uppercase">Lv {d.level}</span>
-        <span className="rounded bg-primary px-1.5 text-xs font-bold text-primary-foreground">{d.points} pts</span>
-      </span>
-      <span className="text-sm font-bold leading-tight">{d.name}</span>
-      <span className="mt-auto flex items-center justify-between">
-        <GemPips counts={price} className="size-3.5" />
-        <GemIcon gem={bonusOf(id)} className="size-5" />
-      </span>
-    </Tag>
+    <span className="inline-flex flex-wrap gap-1">
+      {counts.map((n, g) => (n > 0 || all ? <GemCount key={g} gem={g} n={n} square={square} className={cn(n === 0 && "opacity-35", className)} /> : null))}
+    </span>
   );
 }
 
-export function PatronView({ patron, bonuses: b }: { patron: number; bonuses?: number[] }) {
-  const p = [{ name: "The Harbourmaster", need: [4, 3, 0, 0, 0] }, { name: "The Botanist", need: [0, 4, 3, 0, 0] }, { name: "The Vintner", need: [0, 0, 4, 3, 0] }, { name: "The Duchess", need: [0, 0, 0, 4, 3] }, { name: "The Abbess", need: [3, 0, 0, 0, 4] }, { name: "The Clockmaker", need: [3, 2, 2, 0, 0] }, { name: "The Cartographer", need: [0, 3, 2, 2, 0] }, { name: "The Apothecary", need: [0, 0, 3, 2, 2] }, { name: "The Playwright", need: [2, 0, 0, 3, 2] }, { name: "The Banker", need: [2, 2, 0, 0, 3] }][patron];
+export function cardLabel(id: number) {
+  const { name, level, points } = designOf(id);
+  const cost = costOf(id).flatMap((n, g) => (n ? [`${n} ${GEMS[g].name}`] : [])).join(", ");
+  return `${name}, level ${level}, ${points} points, gives ${GEMS[bonusOf(id)].name}, costs ${cost}`;
+}
+
+/** A card: points and the gem it gives on a band of that gem's color, its cost below. */
+export function CardFace({ id, ready, showName, className }: { id: number; ready?: boolean; showName?: boolean; className?: string }) {
+  const { name, points } = designOf(id);
+  const { fill, ink, Icon } = GEMS[bonusOf(id)];
   return (
-    <div className="flex flex-col gap-1 rounded-xl border bg-card p-2">
-      <span className="text-sm font-bold">{p.name} <span className="text-xs font-normal text-muted-foreground">3 pts</span></span>
-      <GemPips counts={p.need} className="size-3.5" />
-      {b && <span className="text-xs text-muted-foreground">You have: <GemPips counts={b} className="size-3" /></span>}
-    </div>
+    <span
+      className={cn(
+        "flex flex-col overflow-hidden rounded-lg bg-card text-left inset-ring inset-ring-border",
+        ready && "outline-3 outline-(--eq-green)",
+        className,
+      )}
+    >
+      <span className="flex h-9 shrink-0 items-center justify-between px-2" style={{ background: fill, color: ink }}>
+        <span className="text-2xl leading-none font-extrabold tabular-nums">{points || ""}</span>
+        <Icon aria-hidden className="size-5" strokeWidth={2.5} />
+      </span>
+      {showName && <span className="truncate px-2 pt-1 text-xs font-semibold text-muted-foreground">{name}</span>}
+      <span className="mt-auto flex flex-wrap gap-1 p-1.5">
+        <GemRow counts={costOf(id)} />
+      </span>
+    </span>
   );
 }
 
-export function shortfall(id: number, tokens: number[], b: number[]) {
-  const price = priceFor(id, b);
-  const short: number[] = [];
-  let goldNeeded = 0;
-  for (let i = 0; i < 5; i++) { if (tokens[i] < price[i]) { short.push(i); goldNeeded += price[i] - tokens[i]; } }
-  if (goldNeeded > tokens[5]) short.push(5);
-  return { price, short, goldNeeded, affordable: short.length === 0 };
+export function PatronFace({ patron, className }: { patron: number; className?: string }) {
+  const { name, need } = PATRONS[patron];
+  return (
+    <span className={cn("flex flex-col gap-1.5 rounded-lg bg-card p-2 text-left inset-ring inset-ring-border", className)}>
+      <span className="flex items-center gap-1 text-xs leading-tight font-bold">
+        <UserRound aria-hidden className="size-3.5 shrink-0" />
+        <span className="min-w-0 flex-1 truncate">{name.replace("The ", "")}</span>
+        <span className="shrink-0">3 pts</span>
+      </span>
+      <GemRow counts={need} square />
+    </span>
+  );
 }
 
-export type { Action };
-export { bonuses };
+export const LEVELS = ["I", "II", "III"];
