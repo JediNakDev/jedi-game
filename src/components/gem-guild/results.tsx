@@ -51,7 +51,7 @@ export function Results({ room, host }: { room: Room; host: boolean }) {
               {p.seat === room.seat ? " (you)" : ""}
             </span>
             <span className="text-right text-sm text-muted-foreground">
-              {p.left ? "Left the game" : `${p.cards.length} cards, ${p.patrons.length} patrons`}
+              {p.left ? "Left the game" : `${p.cards.length} ${p.cards.length === 1 ? "card" : "cards"}, ${p.patrons.length} ${p.patrons.length === 1 ? "patron" : "patrons"}`}
             </span>
           </li>
         ))}

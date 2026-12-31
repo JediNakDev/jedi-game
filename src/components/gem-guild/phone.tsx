@@ -74,7 +74,7 @@ function Hand({ room, token }: { room: Room; token: string }) {
   const cardButton = (id: number) => (
     <li key={id}>
       <button type="button" aria-label={cardLabel(id)} onClick={() => setCard(id)} className="block w-full rounded-lg text-left focus-visible:ring-3 focus-visible:ring-ring">
-        <CardFace id={id} ready={canBuy(id)} className="h-28" />
+        <CardFace id={id} ready={canBuy(id)} className="h-30" />
       </button>
     </li>
   );

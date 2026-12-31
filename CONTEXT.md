@@ -435,6 +435,11 @@ screens: flat color, icons and type instead of illustrations.
   points wins, then fewest cards bought, then it's shared.
 - **Secrets.** Only the owner's phone sees their reserved cards. Others see how
   many. No device gets deck contents.
+- **Leaving and stalling.** A player who leaves returns their tokens, is skipped
+  from then on and can't win. The last player left wins. The host can skip a
+  turn or set a turn limit; a skipped turn still counts toward the round.
+- **After a game.** The host can play again with the same players or go back to
+  the waiting room to change them. Everyone gets a row in match history.
 
 ## Adding a game
 

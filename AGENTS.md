@@ -45,7 +45,8 @@ Convex project.
 - **Home page.** Give each chess variant and motion game its own entry in
   `src/lib/games.ts`. Preserve the shared Chess and Reality room URLs.
 - **Rules are shared code.** Each game's rules live in `convex/lib/<game>.ts`
-  (`eqGuess.ts`, `chess.ts`, `wordGuess.ts`, `dinoRun.ts`, `bowling.ts`) so the server and browser agree. Room codes come
+  (`eqGuess.ts`, `chess.ts`, `wordGuess.ts`, `dinoRun.ts`, `bowling.ts`,
+  `gemGuild.ts`) so the server and browser agree. Room codes come
   from `convex/lib/rooms.ts`; room UI from `waiting-room.tsx`, `game-bar.tsx`
   and `room-loader.tsx`.
 - **Phone party games** share `convex/hotelMurder.ts` and the `hotels` table.
@@ -60,6 +61,7 @@ Convex project.
   the rules in CONTEXT.md exactly; don't add twists. The name, card list, patrons,
   wording and look are our own. Never send deck contents or another player's
   reserved cards to any device. Rules live in `convex/lib/gemGuild.ts`.
+  Run `npm test` for changes to the game.
 - **Dino Run must replay the same everywhere.** The server recomputes each
   score from the seed and jump ticks, so `convex/lib/dinoRun.ts` can't use
   `Math.random`, `Math.sin` and the like, or anything outside the run.

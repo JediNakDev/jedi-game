@@ -64,8 +64,9 @@ export function CardFace({ id, ready, showName, className }: { id: number; ready
         <Icon aria-hidden className="size-5" strokeWidth={2.5} />
       </span>
       {showName && <span className="truncate px-2 pt-1 text-xs font-semibold text-muted-foreground">{name}</span>}
-      <span className="mt-auto flex flex-wrap gap-1 p-1.5">
-        <GemRow counts={costOf(id)} />
+      {/* Two columns on a phone, so a card with four costs still fits. */}
+      <span className={cn("mt-auto gap-1", showName ? "flex flex-wrap p-1.5" : "grid grid-cols-2 p-1")}>
+        {costOf(id).map((n, g) => (n ? <GemCount key={g} gem={g} n={n} className={showName ? "" : "px-1 py-1"} /> : null))}
       </span>
     </span>
   );
