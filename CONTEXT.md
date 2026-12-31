@@ -409,7 +409,7 @@ their rooms, scheduled turns, history and totals are inaccessible.
 
 ## Gem Guild
 
-A gem-merchant engine-building board game for 2–4 players. It plays by the
+A gem-merchant engine-building board game for 2–5 players. It plays by the
 familiar rules of the genre, so people who know such games can start at once.
 The name, card list, patrons, wording and look are our own, designed for
 screens: flat color, icons and type instead of illustrations.
@@ -419,7 +419,8 @@ screens: flat color, icons and type instead of illustrations.
   or room code. The host can play too, on a phone. The screen shows the table.
   A phone shows that player's gems, bonuses, reserved cards and actions.
 - **Setup.** Five gems (pearl, lapis, jade, garnet, amethyst) and gold, which is
-  wild. Each gem has 4, 5 or 7 tokens with 2, 3 or 4 players; there are 5 gold.
+  wild. Each gem has 4, 5, 7 or 8 tokens with 2, 3, 4 or 5 players. There are
+  5 gold, or 6 with 5 players, so the fifth seat can still reserve.
   Three card levels (40, 30 and 20 cards) show four cards each. Deal one more
   patron than there are players. The first player is random.
 - **A turn is one action.** Take three different gems; or two of one gem if at

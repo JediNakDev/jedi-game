@@ -35,7 +35,7 @@ async function lobby(count = 2) {
 }
 
 test("convex: joining, full room, wrong token and wrong turn", async () => {
-  const { account, code, phones, screen, start } = await lobby(4);
+  const { account, code, phones, screen, start } = await lobby(5);
   const extra = await account();
   await expect(extra.mutation(game.join, { code, token: "a".repeat(32), name: "Extra" })).rejects.toThrow("full");
   await expect(phones[1].client.mutation(game.act, { ...phones[1].key, token: "x".repeat(32), turn: 1, action: { kind: "pass" } })).rejects.toThrow();
@@ -65,7 +65,7 @@ test("convex: timeout skips and history written once when one player remains", a
   const hist = await t.run((ctx) => ctx.db.query("gameHistory").collect());
   expect(hist.map((h) => h.result).sort()).toEqual(["loss", "win"]);
 });
-import { openTable, takeTurn, priceFor, bonuses, pointsOf, winners, skipTurn, removePlayer, costOf, designOf, qualifying, type Action, type TableState } from "../convex/lib/gemGuild";
+import { openTable, takeTurn, priceFor, bonuses, pointsOf, winners, skipTurn, removePlayer, costOf, designOf, qualifying, supplyFor, type Action, type TableState } from "../convex/lib/gemGuild";
 
 function rng(seed = 1) { let s = seed; return () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; }
 function ok(r: unknown): TableState { expect(r).not.toHaveProperty("error"); return r as TableState; }
@@ -82,7 +82,10 @@ test("setup: supply, rows, decks, patrons, 90 cards", () => {
   expect(new Set(all).size).toBe(90);
   expect(openTable(2, 0, rng()).supply[0]).toBe(4);
   expect(openTable(4, 0, rng()).supply[0]).toBe(7);
-  expect(() => openTable(5, 0, rng())).toThrow();
+  expect(openTable(5, 0, rng()).supply).toEqual([8, 8, 8, 8, 8, 6]);
+  expect(openTable(5, 0, rng()).patrons).toHaveLength(6);
+  expect(() => openTable(6, 0, rng())).toThrow();
+  expect(() => openTable(1, 0, rng())).toThrow();
 });
 
 test("cost rotation and bonuses", () => {
@@ -183,15 +186,14 @@ function botTurn(s: TableState, random: () => number): Action {
 }
 
 test("random full games conserve tokens and cards and finish", () => {
-  for (const seats of [2, 3, 4]) {
+  for (const seats of [2, 3, 4, 5]) {
     const rounds = [];
     for (let seed = 1; seed <= 50; seed++) {
       const random = rng(seed * 7919 + seats);
       let s = openTable(seats, seed % seats, random);
       while (!s.finished) {
         s = ok(takeTurn(s, botTurn(s, random)));
-        const per = { 2: 4, 3: 5, 4: 7 }[seats]!;
-        expect(s.supply.map((n, g) => n + s.players.reduce((a, p) => a + p.tokens[g], 0))).toEqual([per, per, per, per, per, 5]);
+        expect(s.supply.map((n, g) => n + s.players.reduce((a, p) => a + p.tokens[g], 0))).toEqual(supplyFor(seats));
         expect(Math.min(...s.supply)).toBeGreaterThanOrEqual(0);
         const cards = [...s.rows.flat(), ...s.decks.flat(), ...s.players.flatMap((p) => [...p.cards, ...p.reserved])];
         expect(cards).toHaveLength(90);

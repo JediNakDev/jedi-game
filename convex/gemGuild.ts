@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { recordResult } from "./history";
-import { openTable, pointsOf, removePlayer, skipTurn, takeTurn, winners, type Action, type TableState } from "./lib/gemGuild";
+import { MAX_PLAYERS, MIN_PLAYERS, openTable, pointsOf, removePlayer, skipTurn, takeTurn, winners, type Action, type TableState } from "./lib/gemGuild";
 import { MAX_NAME_LENGTH } from "./lib/names";
 import { newRoomCode } from "./lib/rooms";
 
@@ -107,7 +107,7 @@ export const join = mutation({
     if (!name || name.length > MAX_NAME_LENGTH) throw new ConvexError(`Enter a name up to ${MAX_NAME_LENGTH} characters.`);
     if (token.length < 24 || token.length > 80) throw new ConvexError("Reload this page to join.");
     if (game.seats.some((s) => s.userId === id)) throw new ConvexError("Already joined. Use your original phone or a different account.");
-    if (game.seats.length >= 4) throw new ConvexError("This room is full.");
+    if (game.seats.length >= MAX_PLAYERS) throw new ConvexError("This room is full.");
     if (game.seats.some((s) => s.name.toLowerCase() === name.toLowerCase())) throw new ConvexError("That name is taken. Pick another.");
     await ctx.db.patch(game._id, { seats: [...game.seats, { userId: id, name, token }] });
   },
@@ -159,7 +159,7 @@ export const start = mutation({
   handler: async (ctx, { code }) => {
     const { game } = await access(ctx, code, true);
     if (game.phase === "playing") throw new ConvexError("The game has already started.");
-    if (game.seats.length < 2 || game.seats.length > 4) throw new ConvexError("Check in 2 to 4 players.");
+    if (game.seats.length < MIN_PLAYERS || game.seats.length > MAX_PLAYERS) throw new ConvexError(`Check in ${MIN_PLAYERS} to ${MAX_PLAYERS} players.`);
     const seats = stillIn(game);
     if (seats.length < 2) throw new ConvexError("Go back to the lobby so someone else can join.");
     const state = openTable(seats.length, Math.floor(Math.random() * seats.length), Math.random);

@@ -74,11 +74,22 @@ function shuffle<T>(arr: T[], random: () => number): T[] {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 5;
+/**
+ * Tokens per gem and gold for each player count. Five players get one more of
+ * each gem and one more gold, so the extra seat doesn't starve the supply.
+ */
+export function supplyFor(playerCount: number): number[] {
+  const per = { 2: 4, 3: 5, 4: 7, 5: 8 }[playerCount];
+  if (per === undefined) throw new Error(`Player count must be ${MIN_PLAYERS} to ${MAX_PLAYERS}.`);
+  const gold = playerCount === 5 ? 6 : 5;
+  return [per, per, per, per, per, gold];
+}
 export function openTable(playerCount: number, firstSeat: number, random: () => number): TableState {
-  if (!isInt(playerCount) || playerCount < 2 || playerCount > 4) throw new Error("Player count must be 2 to 4.");
+  if (!isInt(playerCount)) throw new Error(`Player count must be ${MIN_PLAYERS} to ${MAX_PLAYERS}.`);
+  const supply = supplyFor(playerCount);
   if (!isInt(firstSeat) || firstSeat < 0 || firstSeat >= playerCount) throw new Error("First seat out of range.");
-  const per = playerCount === 2 ? 4 : playerCount === 3 ? 5 : 7;
-  const supply = [per, per, per, per, per, 5];
   const rows: number[][] = [[], [], []];
   const decks: number[][] = [[], [], []];
   for (let level = 1; level <= 3; level++) {

@@ -75,7 +75,7 @@ export const games: Game[] = [
     tag: "Boardgame",
     name: "Gem Guild",
     description:
-      "Collect gems, buy cards and win patrons. First to 15 points, then everyone finishes their round. Play with 2–4 phones and one shared screen.",
+      "Collect gems, buy cards and win patrons. First to 15 points, then everyone finishes their round. Play with 2–5 phones and one shared screen.",
     icon: Gem,
     color: "var(--gem-gold)",
   },

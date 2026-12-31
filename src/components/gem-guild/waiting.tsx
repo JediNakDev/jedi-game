@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "convex/react";
 import { KeyRound, Timer, X } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { isGuestUsername, MAX_NAME_LENGTH } from "../../../convex/lib/names";
+import { MAX_PLAYERS } from "../../../convex/lib/gemGuild";
 import { QrCode } from "@/components/reality/qr-code";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,7 @@ export function Waiting({ room, token, url, exit }: { room: Room; token?: string
   const viewer = useQuery(api.users.viewer);
   const [typed, setName] = useState<string | null>(null);
   const name = typed ?? (viewer && !isGuestUsername(viewer.name) ? viewer.name : "");
-  const full = roster.length >= 4;
+  const full = roster.length >= MAX_PLAYERS;
   if (token && seat < 0)
     return (
       <form className="mx-auto grid w-full max-w-sm gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await join({ code, token, name }); play("join"); }); }}>
@@ -45,7 +46,7 @@ export function Waiting({ room, token, url, exit }: { room: Room; token?: string
         </div>
       )}
       <div className="grid gap-4">
-        <h2 className="text-3xl font-extrabold tracking-tight">{token ? "You’re in" : `Players · ${roster.length}/4`}</h2>
+        <h2 className="text-3xl font-extrabold tracking-tight">{token ? "You’re in" : `Players · ${roster.length}/${MAX_PLAYERS}`}</h2>
         {token && <p>Keep this page open. Your turn will appear here when the host starts.</p>}
         <ul className="grid gap-x-5 sm:grid-cols-2">
           {roster.map(({ name: n }, i) => (
