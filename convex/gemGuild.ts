@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { recordResult } from "./history";
-import { MAX_PLAYERS, MIN_PLAYERS, openTable, pointsOf, removePlayer, skipTurn, takeTurn, winners, type Action, type TableState } from "./lib/gemGuild";
+import { DEFAULT_WINNING_POINTS, MAX_WINNING_POINTS, MIN_WINNING_POINTS, MAX_PLAYERS, MIN_PLAYERS, openTable, pointsOf, removePlayer, skipTurn, takeTurn, winners, type Action, type TableState } from "./lib/gemGuild";
 import { MAX_NAME_LENGTH } from "./lib/names";
 import { newRoomCode } from "./lib/rooms";
 
@@ -78,7 +78,7 @@ export const get = query({
     const state = game.state;
     return {
       code, phase: game.phase, isHost: game.hostId === id, seat, turn: game.turn,
-      turnLimit: game.turnLimit, deadline: game.deadline ?? null,
+      turnLimit: game.turnLimit, winningPoints: game.winningPoints ?? DEFAULT_WINNING_POINTS, deadline: game.deadline ?? null,
       roster: game.seats.map((s, i) => ({
         name: s.name, reservedCount: state?.players[i]?.reserved.length ?? 0,
         points: state ? pointsOf(state.players[i]) : 0,
@@ -132,12 +132,15 @@ export const leave = mutation({
 });
 
 export const settings = mutation({
-  args: { code: v.string(), turnLimit: v.number() },
-  handler: async (ctx, { code, turnLimit }) => {
+  args: { code: v.string(), turnLimit: v.number(), winningPoints: v.optional(v.number()) },
+  handler: async (ctx, { code, turnLimit, winningPoints }) => {
     const { game } = await access(ctx, code, true);
     if (game.phase !== "waiting") throw new ConvexError("The game has already started.");
     if (![0, 60, 120].includes(turnLimit)) throw new ConvexError("Choose no limit, 60 or 120 seconds.");
-    await ctx.db.patch(game._id, { turnLimit });
+    if (winningPoints !== undefined && (!Number.isInteger(winningPoints) || winningPoints < MIN_WINNING_POINTS || winningPoints > MAX_WINNING_POINTS)) {
+      throw new ConvexError(`Choose a whole number from ${MIN_WINNING_POINTS} to ${MAX_WINNING_POINTS} for winning points.`);
+    }
+    await ctx.db.patch(game._id, { turnLimit, winningPoints: winningPoints ?? game.winningPoints ?? DEFAULT_WINNING_POINTS });
   },
 });
 
@@ -178,7 +181,7 @@ export const act = mutation({
     if (game.deadline && Date.now() >= game.deadline) throw new ConvexError("That turn has ended.");
     if (seatOf(game, id, token) < 0) throw new ConvexError("Use your own phone to act.");
     if (game.state.current !== seatOf(game, id, token)) throw new ConvexError("It is not your turn.");
-    const result = takeTurn(game.state, action as Action);
+    const result = takeTurn(game.state, action as Action, game.winningPoints ?? DEFAULT_WINNING_POINTS);
     if ("error" in result) throw new ConvexError(result.error);
     await commit(ctx, game, result, game.state.current);
   },

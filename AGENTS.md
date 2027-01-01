@@ -61,6 +61,8 @@ Convex project.
   the rules in CONTEXT.md exactly; don't add twists. The name, card list, patrons,
   wording and look are our own. Never send deck contents or another player's
   reserved cards to any device. Rules live in `convex/lib/gemGuild.ts`.
+  Only the waiting-room host can change winning points (1–100, default 15);
+  keep the chosen target on replay and finish with equal turns.
   Run `npm test` for changes to the game.
 - **Dino Run must replay the same everywhere.** The server recomputes each
   score from the seed and jump ticks, so `convex/lib/dinoRun.ts` can't use

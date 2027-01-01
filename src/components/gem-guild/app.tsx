@@ -48,7 +48,7 @@ function Lobby() {
     <div className="grid items-center gap-6 md:grid-cols-2 md:gap-12">
       <div className="rounded-3xl bg-card p-6 text-center">
         <h2 className="text-3xl font-extrabold sm:text-5xl">Gem Guild</h2>
-        <p className="mt-3 text-lg">Trade gems, buy cards and win patrons. First to 15 points.</p>
+        <p className="mt-3 text-lg">Trade gems, buy cards and win patrons. Play to 15 points, or choose your target in game settings.</p>
       </div>
       <div className="flex flex-col gap-5">
         <p className="text-lg leading-snug sm:text-2xl">Gather 2–4 players around one shared screen. Everyone plays on their own phone.</p>

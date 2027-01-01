@@ -49,6 +49,60 @@ test("convex: joining, full room, wrong token and wrong turn", async () => {
   await expect(phones[1].act(view.turn, { kind: "pass" })).rejects.toThrow("not your turn");
 });
 
+test("convex: only the waiting-room host can change winning points", async () => {
+  const { t, host, account, code, screen, start } = await lobby();
+  expect((await screen()).winningPoints).toBe(15);
+  // Rooms saved before this setting existed retain the standard target.
+  await t.run(async (ctx) => {
+    const room = (await ctx.db.query("gemGuildGames").first())!;
+    await ctx.db.patch(room._id, { winningPoints: undefined });
+  });
+  expect((await screen()).winningPoints).toBe(15);
+  const visitor = await account();
+  await expect(visitor.mutation(game.settings, { code, turnLimit: 0, winningPoints: 20 })).rejects.toThrow("host");
+  for (const winningPoints of [0, -1, 20.5, 101]) {
+    await expect(host.mutation(game.settings, { code, turnLimit: 0, winningPoints })).rejects.toThrow("whole number");
+  }
+  await host.mutation(game.settings, { code, turnLimit: 0, winningPoints: 20 });
+  // Existing clients changing only the timer preserve the selected target.
+  await host.mutation(game.settings, { code, turnLimit: 0 });
+  expect((await screen()).winningPoints).toBe(20);
+  await start();
+  await expect(host.mutation(game.settings, { code, turnLimit: 0, winningPoints: 15 })).rejects.toThrow("already started");
+});
+
+test("convex: a 20-point target waits past 15, finishes equal turns and survives replay", async () => {
+  const { t, host, code, phones, screen, start } = await lobby();
+  await host.mutation(game.settings, { code, turnLimit: 0, winningPoints: 20 });
+  await start();
+  const first = (await screen()).state!.current;
+  async function givePoints(cards: number[]) {
+    await t.run(async (ctx) => {
+      const room = (await ctx.db.query("gemGuildGames").first())!;
+      room.state!.players[first].cards = cards;
+      await ctx.db.patch(room._id, { state: room.state });
+    });
+  }
+  await givePoints([85, 86, 87]);
+  await phones[first].act((await screen()).turn, { kind: "take", gems: [0, 1, 2] });
+  expect((await screen()).state!.endAt).toBeNull();
+  await host.mutation(game.skip, { code, turn: (await screen()).turn });
+  await givePoints([85, 86, 87, 88]);
+  await phones[first].act((await screen()).turn, { kind: "take", gems: [0, 1, 2] });
+  expect((await screen()).phase).toBe("playing");
+  expect((await screen()).state!.endAt).toBe(2);
+  await host.mutation(game.skip, { code, turn: (await screen()).turn });
+  expect((await screen()).phase).toBe("finished");
+  expect((await screen()).state!.winners).toEqual([first]);
+  expect(await t.run((ctx) => ctx.db.query("gemGuildHistory").collect())).toHaveLength(2);
+  await start();
+  expect((await screen()).winningPoints).toBe(20);
+  expect((await screen()).state!.endAt).toBeNull();
+  await host.mutation(game.leave, { code, name: "Player 1" });
+  await host.mutation(game.reopen, { code });
+  expect((await screen()).winningPoints).toBe(20);
+});
+
 test("convex: timeout skips and history written once when one player remains", async () => {
   const { host, code, phones, start, advance, t } = await lobby(2);
   await host.mutation(game.settings, { code, turnLimit: 60 });

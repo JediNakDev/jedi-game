@@ -432,7 +432,9 @@ screens: flat color, icons and type instead of illustrations.
   that gem's cost on later cards. Gold covers any gap. Spent tokens go back.
 - **Patrons.** At the end of a turn, one patron whose bonuses you meet visits you
   for 3 points. If several qualify, you choose. It isn't an action.
-- **End.** At 15 points, finish the round so everyone has had equal turns. Most
+- **End.** The host can set winning points from 1–100 in the waiting room
+  (15 by default, including existing rooms). The target carries over on replay.
+  At the target, finish the round so everyone has had equal turns. Most
   points wins, then fewest cards bought, then it's shared.
 - **Secrets.** Only the owner's phone sees their reserved cards. Others see how
   many. No device gets deck contents.

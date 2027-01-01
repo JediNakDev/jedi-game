@@ -194,6 +194,7 @@ export default defineSchema({
     hostId: v.id("users"),
     phase: v.union(v.literal("waiting"), v.literal("playing"), v.literal("finished")),
     turnLimit: v.number(),
+    winningPoints: v.optional(v.number()),
     turn: v.number(),
     deadline: v.optional(v.number()),
     seats: v.array(v.object({ userId: v.id("users"), token: v.string(), name: v.string() })),

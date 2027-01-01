@@ -1,5 +1,8 @@
 export const GEM_NAMES = ["pearl", "lapis", "jade", "garnet", "amethyst"] as const;
 export const GOLD = 5;
+export const DEFAULT_WINNING_POINTS = 15;
+export const MIN_WINNING_POINTS = 1;
+export const MAX_WINNING_POINTS = 100;
 export type Design = { name: string; level: number; points: number; pattern: number[] };
 export const DESIGNS: Design[] = [
   { name: "Riverbed", level: 1, points: 0, pattern: [0, 1, 1, 1, 0] },
@@ -141,7 +144,7 @@ function anyActionPossible(state: TableState, seat: number): boolean {
 function dealOver(state: TableState, row: number, card: number) {
   state.rows[row].splice(state.rows[row].indexOf(card), 1, ...state.decks[row].splice(0, 1));
 }
-/** Passes play on, or ends the game once everyone still in has had as many turns as whoever reached 15. */
+/** Passes play on, or ends the game once everyone still in has had as many turns as whoever reached the target. */
 function advance(state: TableState) {
   const active = state.players.filter((p) => !p.left);
   state.rounds = Math.max(...active.map((p) => p.turns));
@@ -151,7 +154,7 @@ function advance(state: TableState) {
   }
   do state.current = (state.current + 1) % state.players.length; while (state.players[state.current].left);
 }
-export function takeTurn(state: TableState, action: Action): Result {
+export function takeTurn(state: TableState, action: Action, winningPoints = DEFAULT_WINNING_POINTS): Result {
   if (state.finished) return err("The game is finished.");
   if (!action || typeof action !== "object" || typeof (action as Record<string, unknown>).kind !== "string") return err("Choose an action.");
   const seat = state.current;
@@ -237,7 +240,7 @@ export function takeTurn(state: TableState, action: Action): Result {
   }
   np.turns++; np.misses = 0;
   next.lastMove = move;
-  if (next.endAt === null && pointsOf(np) >= 15) next.endAt = np.turns;
+  if (next.endAt === null && pointsOf(np) >= winningPoints) next.endAt = np.turns;
   advance(next);
   return next;
 }

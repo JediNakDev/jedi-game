@@ -23,6 +23,7 @@ export function Screen({ room }: { room: Room }) {
         <h2 key={room.turn} className="anim-rise text-3xl font-extrabold tracking-tight wrap-anywhere">{s.players[s.current].name}’s turn</h2>
         {room.deadline && <span className="text-2xl"><Clock key={room.turn} deadline={room.deadline} /></span>}
         <p role="status" className="min-w-0 flex-1 text-lg text-muted-foreground">
+          Goal: {room.winningPoints} points. {" "}
           {s.endAt !== null ? "Last round! " : ""}
           {s.lastMove && `${s.lastMove}.`}
         </p>

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
-import { KeyRound, Timer, X } from "lucide-react";
+import { KeyRound, Settings as SettingsIcon, X } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
+import { MIN_WINNING_POINTS, MAX_WINNING_POINTS } from "../../../convex/lib/gemGuild";
 import { isGuestUsername, MAX_NAME_LENGTH } from "../../../convex/lib/names";
 import { MAX_PLAYERS } from "../../../convex/lib/gemGuild";
 import { QrCode } from "@/components/reality/qr-code";
@@ -56,7 +57,7 @@ export function Waiting({ room, token, url, exit }: { room: Room; token?: string
             </li>
           ))}
         </ul>
-        <p className="text-muted-foreground">Turn limit: {room.turnLimit === 0 ? "none" : `${room.turnLimit} seconds`}</p>
+        <p className="text-muted-foreground">Winning points: {room.winningPoints} · Turn limit: {room.turnLimit === 0 ? "none" : `${room.turnLimit} seconds`}</p>
         {token ? (
           <Button variant="outline" className="h-12" disabled={busy} onClick={() => run(async () => { await leave({ code, name: roster[seat].name }); exit(); })}>Leave game</Button>
         ) : (
@@ -79,11 +80,14 @@ function Settings({ room }: { room: Room }) {
   const { run, busy, alert } = useAction();
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline" className="h-12 text-base" />}><Timer />Turn limit</DialogTrigger>
+      <DialogTrigger render={<Button variant="outline" className="h-12 text-base" />}><SettingsIcon />Game settings</DialogTrigger>
       <DialogContent>
-        <DialogTitle>Turn limit</DialogTitle>
-        <DialogDescription>Choose no limit, 60 or 120 seconds per turn.</DialogDescription>
-        <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); const v = Number(new FormData(e.currentTarget).get("limit")); void run(async () => { await settings({ code: room.code, turnLimit: v }); setOpen(false); }); }}>
+        <DialogTitle>Game settings</DialogTitle>
+        <DialogDescription>Choose the winning points and time allowed per turn.</DialogDescription>
+        <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); const data = new FormData(e.currentTarget); void run(async () => { await settings({ code: room.code, turnLimit: Number(data.get("limit")), winningPoints: Number(data.get("winningPoints")) }); setOpen(false); }); }}>
+          <label className="grid gap-1 text-sm font-semibold">Winning points
+            <Input name="winningPoints" type="number" inputMode="numeric" min={MIN_WINNING_POINTS} max={MAX_WINNING_POINTS} step={1} required defaultValue={room.winningPoints} className="h-11 bg-card" />
+          </label>
           <label className="grid gap-1 text-sm font-semibold">Seconds per turn
             <select name="limit" className="h-11 rounded-md border bg-card px-3" defaultValue={room.turnLimit}>
               <option value={0}>No limit</option><option value={60}>60</option><option value={120}>120</option>

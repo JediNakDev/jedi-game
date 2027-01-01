@@ -92,7 +92,7 @@ function Hand({ room, token }: { room: Room; token: string }) {
       <section className="grid gap-2 rounded-xl bg-card p-3 inset-ring inset-ring-border">
         <div className="flex items-baseline justify-between">
           <h2 className="text-lg font-bold wrap-anywhere">{me.name}</h2>
-          <span className="text-2xl font-extrabold tabular-nums">{me.points} <span className="text-sm font-semibold">of 15 points</span></span>
+          <span className="text-2xl font-extrabold tabular-nums">{me.points} <span className="text-sm font-semibold">of {room.winningPoints} points</span></span>
         </div>
         <span className={heading}>Card bonuses over tokens, {held} of 10 tokens</span>
         <GemStacks bonuses={mine} tokens={me.tokens} className="h-7" />

@@ -43,7 +43,7 @@ account per phone. Guest accounts work. The host can set the timers before start
 - Filter games by Boardgame, Chess or Reality. Search also matches partial tags like `boa`.
 - Sign in with Google, a username and password, or play as a guest
 - Rooms with a shareable code; the creator starts the game once both players are in
-- Room settings, like requiring every guess to be a true equation or the chess clock
+- Room settings, like requiring every guess to be a true equation, the chess clock or Gem Guild's winning points (15 by default, adjustable to 1–100)
 - Realtime play with server-side rules and turn timers
 - Match history across every game, with win, draw and loss totals
 - Animations, synthesized sound effects and background music, each with its own off switch (and still for reduced-motion users)
